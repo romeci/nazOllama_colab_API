@@ -148,10 +148,11 @@ async function loadStatus() {
 
   const active = !!(s.starting || s.usage.running || s.endpoint);
   $('btn-start').disabled = active;
-  $('btn-start').textContent = s.starting ? 'Ligando...' : (active ? 'GPU em uso' : 'Ligar GPU (via API)');
+  $('btn-start').textContent = s.endpoint ? 'GPU em uso'
+    : (s.starting ? 'Ligando...' : (active ? 'GPU em uso' : 'Ligar GPU (via API)'));
   $('btn-stop').disabled = !active;
-  $('run-state').textContent = s.starting ? 'Ligando — preparando modelo'
-    : (s.endpoint ? 'PRONTO PARA USAR'
+  $('run-state').textContent = s.endpoint ? 'PRONTO PARA USAR'
+    : (s.starting ? 'Ligando — preparando modelo'
     : (s.usage.running ? 'Sessão ativa — aguardando setup' : 'Desligado'));
 
   if (s.connected) loadModels();

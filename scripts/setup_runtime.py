@@ -159,5 +159,10 @@ for _ in range(60):
 if not url:
     raise RuntimeError("Tunnel não subiu: " + open("/tmp/tunnel.log").read()[-500:])
 
-print("BASE_URL=" + url + "/v1")
-print("[setup] pronto.")
+base_url = url + "/v1"
+with open("/content/base_url.txt", "w") as f:
+    f.write(base_url)
+print("BASE_URL=" + base_url)
+print("[setup] pronto. Mantendo a sessão viva...")
+while True:
+    time.sleep(60)

@@ -3,6 +3,7 @@ import json
 import os
 import re
 import subprocess
+import time
 
 import gdrive
 
@@ -103,23 +104,54 @@ def start():
     output = (r.stdout or "") + (r.stderr or "")
     if "Mounted" not in output:
         print("[start] drivemount não disponível; usando HuggingFace como fonte")
-    r = cli("exec", "-s", SESSION, "-f", REMOTE_SCRIPT, "--timeout", "0", timeout=1800)
-    output = (r.stdout or "") + (r.stderr or "")
-    m = re.search(r"BASE_URL=(\S+)", output)
-    if not m:
-        raise RuntimeError("setup falhou: " + output[-1200:])
+    # Execução de longa duração: mantém o kernel vivo e os processos filhos ativos.
+    env = {**os.environ}
+    env["GOOGLE_APPLICATION_CREDENTIALS"] = os.path.expanduser(
+        "~/.config/gcloud/application_default_credentials.json"
+    )
+    log = open(os.path.join(ROOT, "setup.log"), "w")
+    proc = subprocess.Popen(
+        [COLAB, "--auth", "adc", "exec", "-s", SESSION,
+         "-f", REMOTE_SCRIPT, "--timeout", "0"],
+        stdout=log, stderr=subprocess.STDOUT, env=env,
+    )
     state = load_state()
-    state["base_url"] = m.group(1)
+    state["pid"] = proc.pid
     save_state(state)
-    return state["base_url"]
+
+    local_url = os.path.join(ROOT, "base_url.txt")
+    if os.path.exists(local_url):
+        os.remove(local_url)
+    for _ in range(300):  # até ~25 min
+        time.sleep(5)
+        cli("download", "-s", SESSION, "/content/base_url.txt", local_url, timeout=90)
+        if os.path.exists(local_url):
+            url = open(local_url).read().strip()
+            if url:
+                state = load_state()
+                state["base_url"] = url
+                save_state(state)
+                return url
+    raise RuntimeError("setup não entregou a BASE_URL a tempo; veja setup.log")
 
 
 def stop():
+    state = load_state()
+    pid = state.get("pid")
+    if pid:
+        try:
+            os.kill(pid, 15)
+        except Exception:
+            pass
     r = cli("stop", "-s", SESSION, timeout=180)
     rest = stop_all()
     state = load_state()
     state["base_url"] = None
+    state["pid"] = None
     save_state(state)
+    local_url = os.path.join(ROOT, "base_url.txt")
+    if os.path.exists(local_url):
+        os.remove(local_url)
     return {
         "cli": (r.stdout or "")[-300:],
         "deletados": rest.get("deletados", 0),

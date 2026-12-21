@@ -18,6 +18,7 @@ NOTEBOOK = os.path.join(BASE, "notebooks", "colab_gpu_api.ipynb")
 CONFIG = os.path.join(BASE, "config.json")
 USAGE = os.path.join(BASE, "usage.json")
 JOBS_FILE = os.path.join(BASE, "jobs.json")
+OPENCODE_CONFIG = "/Users/dev/Documents/Projeto Padrão/opencode.json"
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET") or secrets.token_hex(32)
@@ -264,6 +265,14 @@ def start():
             u["start"] = datetime.now().isoformat(timespec="seconds")
             save_usage(u)
             state["url"] = colabctl.start()
+            try:
+                with open(OPENCODE_CONFIG) as f:
+                    oc = json.load(f)
+                oc["providers"]["colab"]["settings"]["baseURL"] = state["url"]
+                with open(OPENCODE_CONFIG, "w") as f:
+                    json.dump(oc, f, indent=2)
+            except Exception:
+                pass
             state["state"] = "done"
         except Exception as e:
             state["state"] = "error"
