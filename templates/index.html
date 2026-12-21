@@ -42,6 +42,17 @@
   </div>
 
   <div class="card">
+    <h2>Baixar direto para o Drive</h2>
+    <div>URL (HuggingFace):</div>
+    <input type="text" id="hf-url" value="https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated-GGUF/resolve/main/Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated-IQ3_S1.gguf">
+    <div>Nome no Drive:</div>
+    <input type="text" id="hf-name" value="Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated-IQ3_S1.gguf">
+    <button id="btn-hf">Enviar direto para o Drive</button>
+    <div class="msg" id="msg-hf"></div>
+    <div id="hf-progress" style="display:none; color:#93c5fd; font-size:13px"></div>
+  </div>
+
+  <div class="card">
     <h2>Modelos no Drive</h2>
     <ul id="models"></ul>
     <div class="row" style="margin-top:12px">
@@ -141,6 +152,19 @@ $('btn-auth').onclick = async () => {
   const r = await api('/api/auth', {method:'POST'});
   $('msg-status').textContent = r.ok ? 'Autorizado. Atualizando status…' : (r.error||'');
   if (r.ok) loadStatus();
+};
+$('btn-hf').onclick = async () => {
+  const r = await api('/api/upload_url', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url:$('hf-url').value, name:$('hf-name').value})});
+  if (!r.ok) { $('msg-hf').textContent = r.error||'erro'; return; }
+  $('hf-progress').style.display = 'block';
+  $('msg-hf').textContent = 'Enviando...';
+  const job = r.job;
+  const timer = setInterval(async () => {
+    const s = await api('/api/upload_status/' + job);
+    if (s.total) $('hf-progress').textContent = (s.bytes/1e9).toFixed(2) + ' / ' + (s.total/1e9).toFixed(2) + ' GB';
+    if (s.state === 'done') { clearInterval(timer); $('msg-hf').textContent = 'Enviado para o Drive!'; $('hf-progress').style.display = 'none'; loadModels(); }
+    if (s.state === 'error') { clearInterval(timer); $('msg-hf').textContent = s.error||'erro'; }
+  }, 2000);
 };
 $('btn-refresh').onclick = loadModels;
 $('btn-upload').onclick = () => $('file-input').click();

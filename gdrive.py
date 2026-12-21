@@ -2,6 +2,7 @@
 import json
 import os
 
+import requests
 from google.auth.transport.requests import Request
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
@@ -158,6 +159,66 @@ def download(file_id, name):
         while not done:
             _, done = dl.next_chunk()
     return out
+
+
+def upload_url(url, name, progress=None):
+    """Stream de uma URL (ex.: HuggingFace) direto para o Drive, sem arquivo local."""
+    import requests as _rq
+
+    c = creds()
+    if not c:
+        raise RuntimeError("Google não conectado")
+    fid = folder_id()
+    chunk_size = 8 * 1024 * 1024
+
+    total = None
+    try:
+        head = _rq.head(url, allow_redirects=True, timeout=60)
+        if head.headers.get("Content-Length"):
+            total = int(head.headers["Content-Length"])
+    except Exception:
+        pass
+
+    meta = {"name": name, "parents": [fid]}
+    headers = {
+        "Authorization": "Bearer " + c.token,
+        "Content-Type": "application/json; charset=UTF-8",
+    }
+    if total:
+        headers["X-Upload-Content-Length"] = str(total)
+    r = _rq.post(
+        "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable",
+        headers=headers, data=json.dumps(meta), timeout=60,
+    )
+    r.raise_for_status()
+    session_url = r.headers["Location"]
+
+    done = 0
+    with _rq.get(url, stream=True, timeout=(60, 300)) as resp:
+        resp.raise_for_status()
+        if total is None and resp.headers.get("Content-Length"):
+            total = int(resp.headers["Content-Length"])
+        for chunk in resp.iter_content(chunk_size):
+            if not chunk:
+                continue
+            end = done + len(chunk) - 1
+            put_headers = {
+                "Authorization": "Bearer " + c.token,
+                "Content-Type": "application/octet-stream",
+                "Content-Range": "bytes %d-%d/%s" % (done, end, total if total else "*"),
+            }
+            pr = _rq.put(session_url, headers=put_headers, data=chunk, timeout=(60, 300))
+            if pr.status_code in (200, 201):
+                done += len(chunk)
+                if progress:
+                    progress(done, total or done)
+                return pr.json()
+            if pr.status_code != 308:
+                raise RuntimeError("upload HTTP %s: %s" % (pr.status_code, pr.text[:200]))
+            done += len(chunk)
+            if progress:
+                progress(done, total or done)
+    raise RuntimeError("upload terminou sem confirmação")
 
 
 def authorized_session():

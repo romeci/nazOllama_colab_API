@@ -7,6 +7,14 @@ Fork de **[nazdridoy/nazOllama_colab_API](https://github.com/nazdridoy/nazOllama
 - expor uma **API OpenAI-compatible `/v1`** com chave de acesso;
 - **interface web** para: conectar o Drive, enviar/baixar modelos, selecionar qual usar, ligar/desligar a GPU.
 
+## Política de modelos
+
+**Apenas modelos sem censura (abliterated/uncensored).** O recomendado para esta GPU T4 16 GB é:
+
+- `huihui-ai/Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated-IQ3_S1.gguf` — **12,1 GB**, 256k de contexto, versão **abrilada e especializada em código/agente**. Cabe com folga para 64k de KV cache.
+
+A interface já vem com essa URL e esse nome preenchidos. O envio é direto: HuggingFace → Google Drive, sem baixar no Mac.
+
 ## Estrutura
 
 ```

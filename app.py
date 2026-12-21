@@ -4,6 +4,7 @@ import os
 import secrets
 import subprocess
 import tempfile
+import threading
 import time
 
 from flask import Flask, jsonify, render_template, request
@@ -17,6 +18,7 @@ CONFIG = os.path.join(BASE, "config.json")
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET") or secrets.token_hex(32)
+UPLOADS = {}
 
 
 def config():
@@ -87,6 +89,37 @@ def upload():
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)
+
+
+@app.route("/api/upload_url", methods=["POST"])
+def upload_from_url():
+    data = request.get_json(silent=True) or {}
+    url = (data.get("url") or "").strip()
+    name = (data.get("name") or "").strip()
+    if not url or not name:
+        return jsonify({"ok": False, "error": "informe URL e nome"}), 400
+    job = secrets.token_hex(4)
+    state = {"state": "running", "bytes": 0, "total": None, "error": None, "file": None}
+    UPLOADS[job] = state
+
+    def work():
+        def progress(done, total):
+            state["bytes"] = done
+            state["total"] = total
+        try:
+            state["file"] = gdrive.upload_url(url, name, progress)
+            state["state"] = "done"
+        except Exception as e:
+            state["state"] = "error"
+            state["error"] = str(e)
+
+    threading.Thread(target=work, daemon=True).start()
+    return jsonify({"ok": True, "job": job})
+
+
+@app.route("/api/upload_status/<job>")
+def upload_status(job):
+    return jsonify(UPLOADS.get(job, {"state": "unknown"}))
 
 
 @app.route("/api/download", methods=["POST"])
