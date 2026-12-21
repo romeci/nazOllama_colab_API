@@ -11,4 +11,5 @@ config.local.json
 config.json
 usage.json
 runtime_state.json
+jobs.json
 .env

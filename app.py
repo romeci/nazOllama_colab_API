@@ -17,12 +17,33 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 NOTEBOOK = os.path.join(BASE, "notebooks", "colab_gpu_api.ipynb")
 CONFIG = os.path.join(BASE, "config.json")
 USAGE = os.path.join(BASE, "usage.json")
+JOBS_FILE = os.path.join(BASE, "jobs.json")
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET") or secrets.token_hex(32)
 UPLOADS = {}
 START_JOBS = {}
 USAGE_CACHE = {"ts": 0, "data": {}}
+
+
+def load_jobs():
+    if os.path.exists(JOBS_FILE):
+        with open(JOBS_FILE) as f:
+            return json.load(f)
+    return {}
+
+
+def save_jobs(jobs):
+    with open(JOBS_FILE, "w") as f:
+        json.dump(jobs, f, indent=2)
+
+
+_j = load_jobs()
+for _v in _j.values():
+    if _v.get("state") == "running":
+        _v["state"] = "error"
+        _v["error"] = "serviço reiniciado; clique em Ligar novamente"
+save_jobs(_j)
 
 
 def config():
@@ -232,7 +253,9 @@ def build_notebook(cfg):
 def start():
     job = secrets.token_hex(4)
     state = {"state": "running", "error": None, "url": None}
-    START_JOBS[job] = state
+    jobs = load_jobs()
+    jobs[job] = state
+    save_jobs(jobs)
 
     def work():
         try:
@@ -244,6 +267,9 @@ def start():
         except Exception as e:
             state["state"] = "error"
             state["error"] = str(e)
+        j = load_jobs()
+        j[job] = state
+        save_jobs(j)
 
     threading.Thread(target=work, daemon=True).start()
     return jsonify({"ok": True, "job": job})
@@ -251,7 +277,7 @@ def start():
 
 @app.route("/api/start_status/<job>")
 def start_status(job):
-    return jsonify(START_JOBS.get(job, {"state": "unknown"}))
+    return jsonify(load_jobs().get(job, {"state": "unknown"}))
 
 
 @app.route("/api/stop", methods=["POST"])

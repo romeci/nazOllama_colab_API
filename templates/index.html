@@ -246,6 +246,11 @@ $('btn-start').onclick = async () => {
       clearInterval(timer); $('btn-start').disabled = false;
       $('msg-run').textContent = 'Erro: ' + (s.error||'');
     }
+    if (s.state === 'unknown') {
+      clearInterval(timer); $('btn-start').disabled = false;
+      $('msg-run').textContent = 'Status perdido (serviço reiniciado). Clique em Ligar novamente.';
+      loadStatus();
+    }
   }, 3000);
 };
 $('btn-stop').onclick = async () => {
