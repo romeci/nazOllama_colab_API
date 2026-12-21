@@ -34,9 +34,9 @@ def http_ok(url):
 
 
 os.makedirs(OLLAMA_DIR, exist_ok=True)
-print("[setup] instalando dependências...")
-sh("apt-get -qq update")
-sh("apt-get -qq install -y zstd")
+print("[setup] verificando dependências...")
+if not shutil.which("zstd"):
+    sh("apt-get -qq update && apt-get -qq install -y zstd")
 if not shutil.which("ollama"):
     r = sh("curl -fsSL https://ollama.com/install.sh | sh")
     print("[setup] ollama install:", r.returncode, r.stdout[-300:], r.stderr[-300:])
@@ -44,7 +44,10 @@ if not shutil.which("cloudflared"):
     sh("curl -L --output /usr/local/bin/cloudflared "
        "https://github.com/cloudflare/cloudflared/releases/latest/download/"
        "cloudflared-linux-amd64 && chmod +x /usr/local/bin/cloudflared")
-sh("pip -q install fastapi uvicorn httpx")
+try:
+    import fastapi, uvicorn, httpx
+except ImportError:
+    sh("pip -q install fastapi uvicorn httpx")
 
 print("[setup] limpando processos antigos...")
 for pat in ["ollama serve", "api_proxy.py", "cloudflared tunnel"]:

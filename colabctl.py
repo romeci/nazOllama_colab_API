@@ -101,7 +101,10 @@ def cli_stop_all_sessions():
 
 def _session_ready():
     r = cli("status", "-s", SESSION, timeout=120)
-    return "READY" in ((r.stdout or "") + (r.stderr or ""))
+    text = (r.stdout or "") + (r.stderr or "")
+    # Qualquer estado (READY, IDLE ou BUSY) significa que a VM existe.
+    # Reaproveitá-la evita reinstalar e rebaixar o modelo de 12 GB.
+    return SESSION in text and "not found" not in text.lower()
 
 
 def start():
