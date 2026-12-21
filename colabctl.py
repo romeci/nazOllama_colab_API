@@ -134,10 +134,23 @@ def start():
     env["GOOGLE_APPLICATION_CREDENTIALS"] = os.path.expanduser(
         "~/.config/gcloud/application_default_credentials.json"
     )
+    extra = []
+    try:
+        files = gdrive.list_models()
+        fid = next((f["id"] for f in files if f["name"].lower().endswith(".gguf")), None)
+        c = gdrive.creds()
+        if fid and c:
+            if not c.valid and c.refresh_token:
+                from google.auth.transport.requests import Request
+                c.refresh(Request())
+            extra = ["--env", "DRIVE_TOKEN=" + c.token, "--env", "DRIVE_FILE_ID=" + fid]
+    except Exception:
+        pass
+
     log = open(os.path.join(ROOT, "setup.log"), "w")
     proc = subprocess.Popen(
         [COLAB, "--auth", "adc", "exec", "-s", SESSION,
-         "-f", REMOTE_SCRIPT, "--timeout", "0"],
+         "-f", REMOTE_SCRIPT, "--timeout", "0"] + extra,
         stdout=log, stderr=subprocess.STDOUT, env=env,
     )
     state = load_state()

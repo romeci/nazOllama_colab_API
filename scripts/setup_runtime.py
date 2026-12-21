@@ -78,10 +78,17 @@ if not os.path.exists(model_path):
     if os.path.exists(local) and os.path.getsize(local) == expected:
         print("[setup] GGUF já presente na VM; pulando download.")
     else:
-        print("[setup] Drive sem acesso; baixando da HuggingFace...")
-        r = sh("curl -L --fail -C - --output '%s' '%s'" % (local, HF_URL))
+        token = os.environ.get("DRIVE_TOKEN", "")
+        fid = os.environ.get("DRIVE_FILE_ID", "")
+        if token and fid:
+            print("[setup] baixando do Google Drive...")
+            url = "https://www.googleapis.com/drive/v3/files/%s?alt=media" % fid
+            r = sh("curl -L --fail -H 'Authorization: Bearer %s' --output '%s' '%s'" % (token, local, url))
+        else:
+            print("[setup] baixando da HuggingFace...")
+            r = sh("curl -L --fail -C - --output '%s' '%s'" % (local, HF_URL))
         if r.returncode != 0 and not os.path.exists(local):
-            raise RuntimeError("download HF falhou: " + r.stderr[-500:])
+            raise RuntimeError("download falhou: " + r.stderr[-500:])
     model_path = local
 mf = OLLAMA_DIR + "/Modelfile.huihui"
 with open(mf, "w") as f:
@@ -95,9 +102,10 @@ print("[setup] create:", r.returncode, r.stdout[-400:], r.stderr[-400:])
 if r.returncode != 0:
     raise RuntimeError("ollama create falhou")
 
-PROXY = '''import httpx
+PROXY = '''import asyncio
+import httpx
 from fastapi import FastAPI, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, Response
 import uvicorn
 
 UPSTREAM = "http://127.0.0.1:11434"
@@ -115,15 +123,45 @@ async def proxy(path: str, request: Request):
         url += "?" + request.url.query
     headers = {k: v for k, v in request.headers.items()
                if k.lower() not in ("host", "authorization", "content-length")}
-    req = client.build_request(request.method, url, headers=headers,
-                               content=await request.body())
-    resp = await client.send(req, stream=True)
-    async def gen():
-        async for chunk in resp.aiter_bytes():
-            yield chunk
+    body = await request.body()
+    req = client.build_request(request.method, url, headers=headers, content=body)
+
+    # Requisições normais (/models, /api/ps, /api/tags) são JSON simples.
+    if request.method == "GET" or b"\"stream\"" not in body or b"true" not in body:
+        resp = await client.send(req, stream=True)
+        content = await resp.aread()
         await resp.aclose()
-    return StreamingResponse(gen(), status_code=resp.status_code,
-                             media_type=resp.headers.get("content-type"))
+        return Response(content=content, status_code=resp.status_code,
+                        media_type=resp.headers.get("content-type"))
+
+    async def gen():
+        # O Ollama só envia headers após processar o prompt; mantém a conexão viva.
+        send_task = asyncio.create_task(client.send(req, stream=True))
+        while not send_task.done():
+            yield ": keepalive\\n\\n"
+            await asyncio.sleep(10)
+        resp = await send_task
+        queue = asyncio.Queue()
+        async def pump():
+            try:
+                async for chunk in resp.aiter_bytes():
+                    await queue.put(chunk)
+            finally:
+                await queue.put(None)
+                await resp.aclose()
+        task = asyncio.create_task(pump())
+        while True:
+            try:
+                item = await asyncio.wait_for(queue.get(), timeout=15)
+            except asyncio.TimeoutError:
+                yield ": keepalive\\n\\n"
+                continue
+            if item is None:
+                break
+            yield item
+        await task
+
+    return StreamingResponse(gen(), status_code=200, media_type="text/event-stream")
 
 if __name__ == "__main__":
     uvicorn.run(app, host="127.0.0.1", port=8000, log_level="warning")
