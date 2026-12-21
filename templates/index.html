@@ -139,7 +139,8 @@ function showEndpoint(key) {
 
 $('btn-auth').onclick = async () => {
   const r = await api('/api/auth', {method:'POST'});
-  $('msg-status').textContent = r.ok ? 'Abrindo o navegador para autorizar…' : (r.error||'');
+  $('msg-status').textContent = r.ok ? 'Autorizado. Atualizando status…' : (r.error||'');
+  if (r.ok) loadStatus();
 };
 $('btn-refresh').onclick = loadModels;
 $('btn-upload').onclick = () => $('file-input').click();

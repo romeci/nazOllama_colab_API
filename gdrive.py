@@ -17,7 +17,6 @@ SCOPES = [
     "https://www.googleapis.com/auth/drive",
     "https://www.googleapis.com/auth/cloud-platform",
 ]
-REDIRECT_URI = "http://localhost:8099/oauth2callback"
 FOLDER_NAME = "modelos"
 
 
@@ -46,39 +45,42 @@ def creds():
 
 
 def _flow():
-    """Usa credentials.json se existir; senão monta o client a partir das env vars."""
+    """Cliente Desktop app: sem redirect URI fixo (loopback é automático)."""
     if os.path.exists(CREDENTIALS):
-        return Flow.from_client_secrets_file(CREDENTIALS, scopes=SCOPES, redirect_uri=REDIRECT_URI)
+        return Flow.from_client_secrets_file(CREDENTIALS, scopes=SCOPES)
     cid = os.environ.get("GOOGLE_ONE_API_AUTH_CLIENT_ID")
     secret = os.environ.get("GOOGLE_ONE_API_AUTH_CLIENT_SECRET")
     if not cid or not secret:
         raise RuntimeError(
             "Defina GOOGLE_ONE_API_AUTH_CLIENT_ID e GOOGLE_ONE_API_AUTH_CLIENT_SECRET "
-            "no .env (ou credenciais.json na raiz)"
+            "no .env (ou credentials.json na raiz)"
         )
     cfg = {
         "installed": {
             "client_id": cid,
             "client_secret": secret,
-            "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+            "auth_uri": "https://accounts.google.com/o/oauth2/v2/auth",
             "token_uri": "https://oauth2.googleapis.com/token",
-            "redirect_uris": [REDIRECT_URI],
         }
     }
-    return Flow.from_client_config(cfg, scopes=SCOPES, redirect_uri=REDIRECT_URI)
+    return Flow.from_client_config(cfg, scopes=SCOPES)
 
 
-def auth_url():
+def run_oauth():
+    """Fluxo padrão de app desktop: abre o navegador e escuta em loopback.
+
+    Não cadastra nem informa URL: o google-auth-oauthlib escolhe uma porta
+    livre em 127.0.0.1 e usa http://localhost:<porta>/ como redirect.
+    """
     flow = _flow()
-    url, state = flow.authorization_url(prompt="consent", access_type="offline")
-    return url, state
-
-
-def finish_auth(code, state):
-    flow = _flow()
-    flow.fetch_token(code=code)
+    creds = flow.run_local_server(
+        port=0,
+        prompt="consent",
+        access_type="offline",
+        open_browser=True,
+    )
     with open(TOKEN, "w") as f:
-        flow.credentials.to_json(f)
+        creds.to_json(f)
     return True
 
 

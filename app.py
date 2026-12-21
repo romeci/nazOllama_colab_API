@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import time
 
-from flask import Flask, jsonify, redirect, render_template, request, session
+from flask import Flask, jsonify, render_template, request
 
 import colabctl
 import gdrive
@@ -56,22 +56,12 @@ def status():
 
 @app.route("/api/auth", methods=["POST"])
 def auth():
+    # Desktop app: o próprio google-auth abre o navegador e escuta no loopback.
     try:
-        url, state = gdrive.auth_url()
-        session["oauth_state"] = state
-        open_browser(url)
-        return jsonify({"ok": True, "url": url})
+        gdrive.run_oauth()
+        return jsonify({"ok": True})
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 400
-
-
-@app.route("/oauth2callback")
-def callback():
-    try:
-        gdrive.finish_auth(request.args.get("code", ""), session.get("oauth_state", ""))
-        return redirect("/?google=ok")
-    except Exception as e:
-        return redirect("/?google=erro&msg=" + str(e)[:120])
 
 
 @app.route("/api/models")
