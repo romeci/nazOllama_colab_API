@@ -1,0 +1,21 @@
+/Users/dev/www/nazOllama_colab_API/venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/dev/www/nazOllama_colab_API/venv/lib/python3.9/site-packages/google/auth/__init__.py:54: FutureWarning: You are using a Python version 3.9 past its end of life. Google will update google-auth with critical bug fixes on a best-effort basis, but not with any other fixes or features. Please upgrade your Python version, and then update google-auth.
+  warnings.warn(eol_message.format("3.9"), FutureWarning)
+/Users/dev/www/nazOllama_colab_API/venv/lib/python3.9/site-packages/google/oauth2/__init__.py:40: FutureWarning: You are using a Python version 3.9 past its end of life. Google will update google-auth with critical bug fixes on a best-effort basis, but not with any other fixes or features. Please upgrade your Python version, and then update google-auth.
+  warnings.warn(eol_message.format("3.9"), FutureWarning)
+/Users/dev/www/nazOllama_colab_API/venv/lib/python3.9/site-packages/google/api_core/_python_version_support.py:242: FutureWarning: You are using a non-supported Python version (3.9.6). Google will not post any further updates to google.api_core supporting this Python version. Please upgrade to the latest Python version, or at least Python 3.11, and then update google.api_core.
+  warnings.warn(message, FutureWarning)
+ * Tip: There are .env files present. Install python-dotenv to use them.
+ * Serving Flask app 'app'
+ * Debug mode: off
+[31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on http://127.0.0.1:8099
+[33mPress CTRL+C to quit[0m
+127.0.0.1 - - [21/Dec/2026 17:02:48] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 17:02:48] "[33mGET /favicon.ico HTTP/1.1[0m" 404 -
+127.0.0.1 - - [21/Dec/2026 17:02:50] "GET /api/status HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 17:02:51] "GET /api/models HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 17:02:51] "GET /api/status HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 17:02:59] "GET /api/status HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 17:02:59] "GET /api/models HTTP/1.1" 200 -
