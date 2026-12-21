@@ -16,7 +16,7 @@ colabctl.py             Colab REST API: listar/encerrar runtimes
 templates/index.html    interface
 notebooks/              notebook adaptado, rodado dentro do Colab
 config.json             modelo selecionado + chave da API (gerado, não versionado)
-credentials.json        OAuth do Google (você fornece, não versionado)
+.env                    OAuth do Google (você fornece, não versionado)
 token.json              sessão autorizada (gerado, não versionado)
 ```
 
@@ -27,7 +27,14 @@ token.json              sessão autorizada (gerado, não versionado)
 3. **APIs & Services → OAuth consent screen** → configure como *External* e adicione seu e-mail como **test user**.
 4. **Credentials → Create Credentials → OAuth client ID** → tipo **Desktop app**.
 5. Em **Authorized redirect URIs**, adicione: `http://localhost:8099/oauth2callback`.
-6. Baixe o JSON e salve na raiz deste repositório com o nome **`credentials.json`**.
+6. Na raiz do repositório, crie um arquivo **`.env`** (está no `.gitignore`) com as credenciais do seu cofre de senhas:
+
+```
+GOOGLE_ONE_API_AUTH_CLIENT_ID=seu_client_id
+GOOGLE_ONE_API_AUTH_CLIENT_SECRET=seu_client_secret
+```
+
+> Se preferir, pode baixar o JSON do OAuth client e salvar como `credentials.json` na raiz — o app usa um ou outro. Você **não precisa** colar esses segredos no chat.
 
 ## Como usar
 

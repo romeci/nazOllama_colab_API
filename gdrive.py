@@ -45,16 +45,37 @@ def creds():
     return c if c and c.valid else None
 
 
+def _flow():
+    """Usa credentials.json se existir; senão monta o client a partir das env vars."""
+    if os.path.exists(CREDENTIALS):
+        return Flow.from_client_secrets_file(CREDENTIALS, scopes=SCOPES, redirect_uri=REDIRECT_URI)
+    cid = os.environ.get("GOOGLE_ONE_API_AUTH_CLIENT_ID")
+    secret = os.environ.get("GOOGLE_ONE_API_AUTH_CLIENT_SECRET")
+    if not cid or not secret:
+        raise RuntimeError(
+            "Defina GOOGLE_ONE_API_AUTH_CLIENT_ID e GOOGLE_ONE_API_AUTH_CLIENT_SECRET "
+            "no .env (ou credenciais.json na raiz)"
+        )
+    cfg = {
+        "installed": {
+            "client_id": cid,
+            "client_secret": secret,
+            "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+            "token_uri": "https://oauth2.googleapis.com/token",
+            "redirect_uris": [REDIRECT_URI],
+        }
+    }
+    return Flow.from_client_config(cfg, scopes=SCOPES, redirect_uri=REDIRECT_URI)
+
+
 def auth_url():
-    if not os.path.exists(CREDENTIALS):
-        raise RuntimeError("credentials.json não encontrado na raiz do projeto")
-    flow = Flow.from_client_secrets_file(CREDENTIALS, scopes=SCOPES, redirect_uri=REDIRECT_URI)
+    flow = _flow()
     url, state = flow.authorization_url(prompt="consent", access_type="offline")
     return url, state
 
 
 def finish_auth(code, state):
-    flow = Flow.from_client_secrets_file(CREDENTIALS, scopes=SCOPES, redirect_uri=REDIRECT_URI)
+    flow = _flow()
     flow.fetch_token(code=code)
     with open(TOKEN, "w") as f:
         flow.credentials.to_json(f)
