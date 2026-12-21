@@ -174,8 +174,11 @@ def start():
     log_path = os.path.join(ROOT, "setup.log")
     for _ in range(120):
         time.sleep(10)
-        pr = subprocess.run([COLAB, "--auth", "adc", "exec", "-s", SESSION],
-                            input=poll, capture_output=True, text=True, timeout=90)
+        try:
+            pr = subprocess.run([COLAB, "--auth", "adc", "exec", "-s", SESSION, "--timeout", "0"],
+                                input=poll, capture_output=True, text=True, timeout=45)
+        except subprocess.TimeoutExpired:
+            continue
         out = (pr.stdout or "")
         with open(log_path, "w") as f:
             f.write(out[-2000:])

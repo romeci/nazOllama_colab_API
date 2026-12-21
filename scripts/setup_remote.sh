@@ -19,6 +19,7 @@ echo "[2/7] ollama"
 export OLLAMA_MODELS="$OLLAMA_DIR"
 export OLLAMA_HOST=127.0.0.1:11434
 export CUDA_VISIBLE_DEVICES=0
+export OLLAMA_KEEP_ALIVE=24h
 nohup ollama serve >/tmp/ollama.log 2>&1 &
 for i in $(seq 1 90); do curl -sf http://127.0.0.1:11434/api/tags >/dev/null && break; sleep 1; done
 curl -sf http://127.0.0.1:11434/api/tags >/dev/null || { echo "FALHA ollama"; exit 1; }
@@ -63,9 +64,13 @@ async def proxy(path: str, request: Request):
         return Response(content=resp.content, status_code=resp.status_code,
                         media_type=resp.headers.get("content-type"))
     async def gen():
+        send_task = asyncio.create_task(client.send(req, stream=True))
+        while not send_task.done():
+            yield ": keepalive\n\n"
+            await asyncio.sleep(10)
+        resp = await send_task
         queue = asyncio.Queue()
         async def pump():
-            resp = await client.send(req, stream=True)
             try:
                 async for chunk in resp.aiter_bytes():
                     await queue.put(chunk)
