@@ -108,14 +108,37 @@ def _session_ready():
     return SESSION in text and "not found" not in text.lower()
 
 
-def start():
-    """Dispara o setup destacado na VM e acompanha por chamadas curtas."""
-    old = load_state().get("pid")
-    if old:
+SSH_KEY = os.path.expanduser("~/.ssh/id_ed25519_colab")
+SSH_LOCAL_PORT = 8123
+
+
+def _ssh_tunnel():
+    """Garante o tunel SSH local (localhost:8123 -> VM:8000), sem Cloudflare."""
+    import subprocess as sp
+    pid = load_state().get("ssh_pid")
+    if pid:
         try:
-            os.kill(old, 15)
+            os.kill(pid, 0)
+            return
         except Exception:
             pass
+    proxy = "%s --auth adc ssh -s %s -i %s --proxy-mode" % (COLAB, SESSION, SSH_KEY)
+    cmd = ["ssh", "-i", SSH_KEY, "-o", "StrictHostKeyChecking=no",
+           "-o", "UserKnownHostsFile=/dev/null", "-o", "ExitOnForwardFailure=yes",
+           "-o", "ServerAliveInterval=30",
+           "-o", "ProxyCommand=" + proxy,
+           "-N", "-L", "%d:127.0.0.1:8000" % SSH_LOCAL_PORT, "root@colab"]
+    proc = sp.Popen(cmd, stdout=open(os.path.join(ROOT, "ssh_tunnel.log"), "w"),
+                    stderr=sp.STDOUT, stdin=sp.DEVNULL, start_new_session=True)
+    time.sleep(3)
+    state = load_state()
+    state["ssh_pid"] = proc.pid
+    save_state(state)
+
+
+def start():
+    """Dispara o setup do Bonsai (llama-server) destacado e acompanha por chamadas curtas."""
+    old = load_state().get("pid")
     stop_all()
     if not _session_ready():
         cli_stop_all_sessions()
@@ -128,19 +151,17 @@ def start():
     save_state(state)
 
     cfg = gdrive.load_config()
-    ctx = str(cfg.get("context", 65536))
     files = gdrive.list_models()
     want = cfg.get("model", "")
     gguf = next((f for f in files if f["name"] == want), None)
     if gguf is None:
-        gguf = next((f for f in files if f["name"].lower().endswith(".gguf")), None)
+        raise RuntimeError("modelo configurado %r nao esta no Drive" % want)
     c = gdrive.creds()
-    if not gguf or not c:
-        raise RuntimeError("modelo ou token Google indisponivel")
+    if not c:
+        raise RuntimeError("token Google indisponivel")
     if not c.valid and c.refresh_token:
         from google.auth.transport.requests import Request
         c.refresh(Request())
-    tag = "local:" + gguf["name"][:-5]
 
     cli("upload", "-s", SESSION, REMOTE_SH, "/content/setup_remote.sh", timeout=120)
 
@@ -148,12 +169,8 @@ def start():
         return "'" + str(v).replace("'", "'\\''") + "'"
 
     env_lines = [
-        "OLLAMA_DIR=" + q("/content/drive/MyDrive/modelos/ollama"),
         "DRIVE_TOKEN=" + q(c.token),
         "DRIVE_FILE_ID=" + q(gguf["id"]),
-        "CTX=" + q(ctx),
-        "EXPECTED=" + q(gguf.get("size", "0")),
-        "TAG=" + q(tag),
     ]
     env_text = "export " + "\nexport ".join(env_lines) + "\n"
     body = (
@@ -170,7 +187,7 @@ def start():
     poll = ("import os\n"
             "p='/content/base_url.txt'\n"
             "print('BASE_URL=' + open(p).read().strip() if os.path.exists(p) else 'PENDING')\n"
-            "print(open('/content/setup.log').read()[-600:] if os.path.exists('/content/setup.log') else '')\n")
+            "print(open('/content/setup.log').read()[-400:] if os.path.exists('/content/setup.log') else '')\n")
     log_path = os.path.join(ROOT, "setup.log")
     for _ in range(120):
         time.sleep(10)
@@ -184,10 +201,12 @@ def start():
             f.write(out[-2000:])
         m = re.search(r"BASE_URL=(\S+)", out)
         if m:
+            _ssh_tunnel()
+            url = "http://127.0.0.1:%d/v1" % SSH_LOCAL_PORT
             state = load_state()
-            state["base_url"] = m.group(1)
+            state["base_url"] = url
             save_state(state)
-            return state["base_url"]
+            return url
         if "FALHA" in out:
             raise RuntimeError("setup falhou: " + out[-600:])
     raise RuntimeError("timeout aguardando setup")
@@ -195,17 +214,19 @@ def start():
 
 def stop():
     state = load_state()
-    pid = state.get("pid")
-    if pid:
-        try:
-            os.kill(pid, 15)
-        except Exception:
-            pass
+    for k in ("pid", "ssh_pid"):
+        pid = state.get(k)
+        if pid:
+            try:
+                os.kill(pid, 15)
+            except Exception:
+                pass
     r = cli("stop", "-s", SESSION, timeout=180)
     rest = stop_all()
     state = load_state()
     state["base_url"] = None
     state["pid"] = None
+    state["ssh_pid"] = None
     save_state(state)
     local_url = os.path.join(ROOT, "base_url.txt")
     if os.path.exists(local_url):

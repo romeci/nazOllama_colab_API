@@ -1,110 +1,71 @@
 #!/bin/bash
-# Setup destacado no runtime Colab. Roda em background e registra progresso em /content/setup.log
+# Runtime Bonsai 2 27B (llama.cpp PrismML) — setup destacado no Colab.
+# Modelo: Ternary-Bonsai-2-27B-Abliterated-v2-PQ2_0-MTP.gguf (7,66 GB)
+# 64K contexto, 100% GPU (-ngl 99), flags do projeto Ternary-Bonsai-2-27B-Docker-Web.
 exec > /content/setup.log 2>&1
 set -u
-echo "[1/7] dependencias"
-which zstd >/dev/null 2>&1 || (apt-get -qq update && apt-get -qq install -y zstd)
-which ollama >/dev/null 2>&1 || curl -fsSL https://ollama.com/install.sh | sh
-if ! which cloudflared >/dev/null 2>&1; then
-  curl -L -o /usr/local/bin/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
-  chmod +x /usr/local/bin/cloudflared
-fi
-python -c "import fastapi, uvicorn, httpx" 2>/dev/null || pip -q install fastapi uvicorn httpx
+
+ENGINE_URL="https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12128-d7b2896/llama-prism-b12128-d7b2896-bin-linux-cuda-12.4-x64.tar.gz"
+MODEL_LOCAL="/content/bonsai.gguf"
+EXPECTED="7657489696"
+SHA256="a4e4c7b578131595c1694354bd6c74d00920df1f5082647a6126899753ebebf8"
+PORT=8000
+
 rm -f /content/base_url.txt
-pkill -f 'ollama serve' 2>/dev/null || true
+pkill -f llama-server 2>/dev/null || true
 pkill -f api_proxy.py 2>/dev/null || true
 pkill -f cloudflared 2>/dev/null || true
+pkill -f 'ollama serve' 2>/dev/null || true
+sleep 1
 
-echo "[2/7] ollama"
-export OLLAMA_MODELS="$OLLAMA_DIR"
-export OLLAMA_HOST=127.0.0.1:11434
-export CUDA_VISIBLE_DEVICES=0
-export OLLAMA_KEEP_ALIVE=24h
-nohup ollama serve >/tmp/ollama.log 2>&1 &
-for i in $(seq 1 90); do curl -sf http://127.0.0.1:11434/api/tags >/dev/null && break; sleep 1; done
-curl -sf http://127.0.0.1:11434/api/tags >/dev/null || { echo "FALHA ollama"; exit 1; }
+echo "[1/6] motor llama.cpp PrismML"
+if [ ! -x /opt/llama/llama-server ]; then
+  mkdir -p /opt/llama
+  curl -L --fail -o /tmp/llama.tar.gz "$ENGINE_URL" || { echo "FALHA download motor"; exit 1; }
+  tar -xzf /tmp/llama.tar.gz -C /tmp
+  D=$(find /tmp -maxdepth 2 -type d -name 'llama-prism-*' | head -1)
+  cp -a "$D"/. /opt/llama/
+  chmod +x /opt/llama/llama-server
+  rm -rf /tmp/llama.tar.gz "$D"
+fi
+/opt/llama/llama-server --version 2>&1 | head -2
 
-echo "[3/7] modelo"
-LOCAL=/content/model.gguf
-SZ=0; [ -f "$LOCAL" ] && SZ=$(stat -c%s "$LOCAL")
+echo "[2/6] modelo"
+SZ=0; [ -f "$MODEL_LOCAL" ] && SZ=$(stat -c%s "$MODEL_LOCAL")
 if [ "$SZ" != "$EXPECTED" ]; then
   echo "copiando do Drive ($EXPECTED bytes)..."
-  curl -L --fail -H "Authorization: Bearer $DRIVE_TOKEN" -o "$LOCAL" "https://www.googleapis.com/drive/v3/files/$DRIVE_FILE_ID?alt=media"
+  curl -L --fail -H "Authorization: Bearer $DRIVE_TOKEN" -o "$MODEL_LOCAL" "https://www.googleapis.com/drive/v3/files/$DRIVE_FILE_ID?alt=media" || { echo "FALHA copia Drive"; exit 1; }
 fi
-printf 'FROM %s\nPARAMETER num_ctx %s\n' "$LOCAL" "$CTX" > /content/Modelfile
-ollama create "$TAG" -f /content/Modelfile || { echo "FALHA create"; exit 1; }
+echo "[3/6] conferindo sha256"
+GOT=$(sha256sum "$MODEL_LOCAL" | cut -d' ' -f1)
+echo "sha256=$GOT"
+[ "$GOT" = "$SHA256" ] || echo "AVISO: sha256 diferente (seguindo mesmo assim)"
 
-echo "[4/7] proxy"
-cat > /tmp/api_proxy.py <<'PYEOF'
-import asyncio
-import httpx
-from fastapi import FastAPI, Request
-from fastapi.responses import StreamingResponse, Response
-import uvicorn
+echo "[4/6] subindo llama-server (64K, -ngl 99)"
+export LD_LIBRARY_PATH=/opt/llama:$LD_LIBRARY_PATH
+nohup /opt/llama/llama-server \
+  -m "$MODEL_LOCAL" --host 127.0.0.1 --port $PORT --alias bonsai2 \
+  -ngl 99 -c 65536 -fa on -ctk q4_0 -ctv q4_0 --jinja \
+  --temp 0.6 --top-p 0.95 --top-k 20 --presence-penalty 0.0 \
+  --repeat-penalty 1.1 --repeat-last-n 512 \
+  --chat-template-kwargs '{"reasoning_effort":"medium"}' \
+  --parallel 1 --no-webui \
+  --spec-type draft-mtp --spec-draft-n-max 2 \
+  > /tmp/llama.log 2>&1 &
 
-UPSTREAM = "http://127.0.0.1:11434"
-app = FastAPI()
-client = httpx.AsyncClient(timeout=None)
-
-@app.get("/health")
-def health():
-    return {"ok": True}
-
-@app.api_route("/{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
-async def proxy(path: str, request: Request):
-    url = UPSTREAM + "/" + path
-    if request.url.query:
-        url += "?" + request.url.query
-    headers = {k: v for k, v in request.headers.items()
-               if k.lower() not in ("host", "authorization", "content-length")}
-    body = await request.body()
-    req = client.build_request(request.method, url, headers=headers, content=body)
-    if request.method == "GET" or b"stream" not in body or b"true" not in body:
-        resp = await client.send(req)
-        return Response(content=resp.content, status_code=resp.status_code,
-                        media_type=resp.headers.get("content-type"))
-    async def gen():
-        send_task = asyncio.create_task(client.send(req, stream=True))
-        while not send_task.done():
-            yield ": keepalive\n\n"
-            await asyncio.sleep(10)
-        resp = await send_task
-        queue = asyncio.Queue()
-        async def pump():
-            try:
-                async for chunk in resp.aiter_bytes():
-                    await queue.put(chunk)
-            finally:
-                await queue.put(None)
-                await resp.aclose()
-        asyncio.create_task(pump())
-        while True:
-            try:
-                item = await asyncio.wait_for(queue.get(), timeout=15)
-            except asyncio.TimeoutError:
-                yield ": keepalive\n\n"
-                continue
-            if item is None:
-                break
-            yield item
-    return StreamingResponse(gen(), status_code=200, media_type="text/event-stream")
-
-if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=8000, log_level="warning")
-PYEOF
-nohup python /tmp/api_proxy.py >/tmp/proxy.log 2>&1 &
-for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/health >/dev/null && break; sleep 1; done
-curl -sf http://127.0.0.1:8000/health >/dev/null || { echo "FALHA proxy"; cat /tmp/proxy.log; exit 1; }
-
-echo "[5/7] tunnel"
-nohup cloudflared tunnel --url http://127.0.0.1:8000 >/tmp/tunnel.log 2>&1 &
-URL=""
-for i in $(seq 1 60); do
-  URL=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' /tmp/tunnel.log | head -1)
-  [ -n "$URL" ] && break
+echo "[5/6] aguardando /health"
+for i in $(seq 1 300); do
+  if curl -sf http://127.0.0.1:$PORT/health >/dev/null 2>&1; then
+    echo "health ok em ${i}s"
+    break
+  fi
+  if ! pgrep -f llama-server >/dev/null 2>&1; then
+    echo "FALHA llama-server morreu"; tail -30 /tmp/llama.log; exit 1
+  fi
   sleep 1
 done
-[ -z "$URL" ] && { echo "FALHA tunnel"; cat /tmp/tunnel.log; exit 1; }
-echo "${URL}/v1" > /content/base_url.txt
-echo "[6/7] BASE_URL=${URL}/v1"
-echo "[7/7] DONE"
+curl -sf http://127.0.0.1:$PORT/health >/dev/null || { echo "FALHA health"; tail -30 /tmp/llama.log; exit 1; }
+
+echo "[6/6] BASE_URL=http://127.0.0.1:${PORT}/v1"
+echo "http://127.0.0.1:${PORT}/v1" > /content/base_url.txt
+echo "DONE"
