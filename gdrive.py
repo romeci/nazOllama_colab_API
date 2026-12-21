@@ -3,7 +3,7 @@ import json
 import os
 
 from google.auth.transport.requests import Request
-from google_auth_oauthlib.flow import Flow
+from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload, MediaIoBaseDownload
 
@@ -40,14 +40,14 @@ def creds():
     if c and c.expired and c.refresh_token:
         c.refresh(Request())
         with open(TOKEN, "w") as f:
-            c.to_json(f)
+            f.write(c.to_json())
     return c if c and c.valid else None
 
 
 def _flow():
     """Cliente Desktop app: sem redirect URI fixo (loopback é automático)."""
     if os.path.exists(CREDENTIALS):
-        return Flow.from_client_secrets_file(CREDENTIALS, scopes=SCOPES)
+        return InstalledAppFlow.from_client_secrets_file(CREDENTIALS, scopes=SCOPES)
     cid = os.environ.get("GOOGLE_ONE_API_AUTH_CLIENT_ID")
     secret = os.environ.get("GOOGLE_ONE_API_AUTH_CLIENT_SECRET")
     if not cid or not secret:
@@ -63,7 +63,7 @@ def _flow():
             "token_uri": "https://oauth2.googleapis.com/token",
         }
     }
-    return Flow.from_client_config(cfg, scopes=SCOPES)
+    return InstalledAppFlow.from_client_config(cfg, scopes=SCOPES)
 
 
 def run_oauth():
@@ -80,7 +80,7 @@ def run_oauth():
         open_browser=True,
     )
     with open(TOKEN, "w") as f:
-        creds.to_json(f)
+        f.write(creds.to_json())
     return True
 
 
