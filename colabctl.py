@@ -82,14 +82,23 @@ def save_state(s):
         json.dump(s, f, indent=2)
 
 
+def _session_ready():
+    r = cli("status", "-s", SESSION, timeout=120)
+    return "READY" in ((r.stdout or "") + (r.stderr or ""))
+
+
 def start():
-    """Encerra sessões antigas, cria runtime T4 e sobe tudo por API."""
+    """Reaproveita o runtime T4 (sem desligar a VM) e sobe tudo por API."""
     stop_all()
-    cli("stop", "-s", SESSION, timeout=120)
-    r = cli("new", "-s", SESSION, "--gpu", "T4", timeout=300)
-    output = (r.stdout or "") + (r.stderr or "")
-    if "READY" not in output:
-        raise RuntimeError("colab new falhou: " + output[-500:])
+    if _session_ready():
+        # Limpa qualquer execução anterior sem perder os arquivos da VM.
+        cli("restart-kernel", "-s", SESSION, timeout=180)
+    else:
+        cli("stop", "-s", SESSION, timeout=120)
+        r = cli("new", "-s", SESSION, "--gpu", "T4", timeout=300)
+        output = (r.stdout or "") + (r.stderr or "")
+        if "READY" not in output:
+            raise RuntimeError("colab new falhou: " + output[-500:])
     r = cli("drivemount", "-s", SESSION, "/content/drive", timeout=300)
     output = (r.stdout or "") + (r.stderr or "")
     if "Mounted" not in output:

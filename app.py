@@ -144,6 +144,7 @@ def status():
         "usage": usage_info(),
         "quota": cached_quota(),
         "endpoint": colabctl.load_state().get("base_url"),
+        "starting": any(v.get("state") == "running" for v in load_jobs().values()),
     })
 
 

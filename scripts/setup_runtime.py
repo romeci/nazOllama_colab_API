@@ -74,10 +74,13 @@ print("[setup] criando modelo a partir do GGUF...")
 model_path = GGUF
 if not os.path.exists(model_path):
     local = "/content/Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated-IQ3_S1.gguf"
-    if not os.path.exists(local):
+    expected = 12143609632
+    if os.path.exists(local) and os.path.getsize(local) == expected:
+        print("[setup] GGUF já presente na VM; pulando download.")
+    else:
         print("[setup] Drive sem acesso; baixando da HuggingFace...")
-        r = sh("curl -L --fail --output '%s' '%s'" % (local, HF_URL))
-        if r.returncode != 0:
+        r = sh("curl -L --fail -C - --output '%s' '%s'" % (local, HF_URL))
+        if r.returncode != 0 and not os.path.exists(local):
             raise RuntimeError("download HF falhou: " + r.stderr[-500:])
     model_path = local
 mf = OLLAMA_DIR + "/Modelfile.huihui"

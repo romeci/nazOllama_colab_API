@@ -92,11 +92,12 @@
 
   <div class="card">
     <h2>Ligar / Desligar</h2>
+    <div class="row"><span>Estado</span><b id="run-state">—</b></div>
     <div class="row"><button id="btn-start">Ligar GPU (via API)</button></div>
     <div class="row"><button class="danger" id="btn-stop">Desligar GPU (economizar cota)</button></div>
     <div id="endpoint" style="margin-top:12px">
-      <div>Endpoint (sem senha, copie a BASE URL impressa no notebook):</div>
-      <code id="base-url">aparece no notebook após rodar as células</code>
+      <div>Endpoint (sem senha, aparece automaticamente):</div>
+      <code id="base-url">aguardando o setup terminar</code>
       <button class="secondary" id="btn-copy" style="margin-top:8px">Copiar endpoint</button>
     </div>
     <div class="msg" id="msg-run"></div>
@@ -144,6 +145,15 @@ async function loadStatus() {
   $('quota-balance').textContent = q.balance !== undefined ? q.balance + ' CU' : '—';
   $('quota-rate').textContent = q.rate !== undefined ? q.rate + '/hr' : '—';
   if (s.endpoint) setEndpoint(s.endpoint.replace(/\/v1$/, ''));
+
+  const active = !!(s.starting || s.usage.running || s.endpoint);
+  $('btn-start').disabled = active;
+  $('btn-start').textContent = s.starting ? 'Ligando...' : (active ? 'GPU em uso' : 'Ligar GPU (via API)');
+  $('btn-stop').disabled = !active;
+  $('run-state').textContent = s.starting ? 'Ligando — preparando modelo'
+    : (s.endpoint ? 'PRONTO PARA USAR'
+    : (s.usage.running ? 'Sessão ativa — aguardando setup' : 'Desligado'));
+
   if (s.connected) loadModels();
 }
 
@@ -190,7 +200,7 @@ async function loadModels() {
 }
 
 function setEndpoint(url) {
-  $('base-url').textContent = url ? url + '/v1' : 'aparece no notebook após rodar as células';
+  $('base-url').textContent = url ? url + '/v1' : 'aguardando o setup terminar';
 }
 
 $('btn-auth').onclick = async () => {
@@ -233,6 +243,8 @@ $('btn-start').onclick = async () => {
   const r = await api('/api/start', {method:'POST'});
   if (!r.ok) { $('msg-run').textContent = r.error||'erro'; return; }
   $('btn-start').disabled = true;
+  $('btn-stop').disabled = true;
+  $('run-state').textContent = 'Ligando — preparando modelo';
   $('msg-run').textContent = 'Provisionando T4, montando Drive e subindo o modelo...';
   const job = r.job;
   const timer = setInterval(async () => {
@@ -254,6 +266,9 @@ $('btn-start').onclick = async () => {
   }, 3000);
 };
 $('btn-stop').onclick = async () => {
+  $('btn-stop').disabled = true;
+  $('btn-start').disabled = true;
+  $('run-state').textContent = 'Desligando...';
   const r = await api('/api/stop', {method:'POST'});
   $('msg-run').textContent = 'Runtimes encerrados: ' + (r.deletados||0);
   loadStatus();
@@ -264,7 +279,7 @@ $('btn-copy').onclick = () => {
 };
 
 loadStatus();
-setInterval(loadStatus, 30000);
+setInterval(loadStatus, 10000);
 </script>
 </body>
 </html>
