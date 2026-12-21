@@ -94,7 +94,7 @@ def start():
     output = (r.stdout or "") + (r.stderr or "")
     if "Mounted" not in output:
         print("[start] drivemount não disponível; usando HuggingFace como fonte")
-    r = cli("exec", "-s", SESSION, "-f", REMOTE_SCRIPT, timeout=1800)
+    r = cli("exec", "-s", SESSION, "-f", REMOTE_SCRIPT, "--timeout", "0", timeout=1800)
     output = (r.stdout or "") + (r.stderr or "")
     m = re.search(r"BASE_URL=(\S+)", output)
     if not m:
