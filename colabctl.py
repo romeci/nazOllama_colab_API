@@ -11,6 +11,7 @@ BASE = "https://colaboratory.googleapis.com/v1beta"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 COLAB = os.path.expanduser("~/.local/bin/colab")
 REMOTE_SCRIPT = os.path.join(ROOT, "scripts", "setup_runtime.py")
+REMOTE_SH = os.path.join(ROOT, "scripts", "setup_remote.sh")
 SESSION = "gpuapi"
 STATE = os.path.join(ROOT, "runtime_state.json")
 
@@ -108,7 +109,7 @@ def _session_ready():
 
 
 def start():
-    """Reaproveita o runtime T4 (sem desligar a VM) e sobe tudo por API."""
+    """Dispara o setup destacado na VM e acompanha por chamadas curtas."""
     old = load_state().get("pid")
     if old:
         try:
@@ -116,10 +117,7 @@ def start():
         except Exception:
             pass
     stop_all()
-    if _session_ready():
-        # Mantém a VM (e o GGUF já baixado); mata só a execução anterior.
-        cli("restart-kernel", "-s", SESSION, timeout=180)
-    else:
+    if not _session_ready():
         cli_stop_all_sessions()
         r = cli("new", "-s", SESSION, "--gpu", "T4", timeout=300)
         output = (r.stdout or "") + (r.stderr or "")
@@ -127,57 +125,66 @@ def start():
             raise RuntimeError("colab new falhou: " + output[-500:])
     state = load_state()
     state["base_url"] = None
-    state["pid"] = None
     save_state(state)
 
-    # Sem drivemount: ele abre página de autorização toda vez e não é necessário,
-    # o modelo é baixado da HuggingFace direto na VM.
-    # Execução de longa duração: mantém o kernel vivo e os processos filhos ativos.
-    env = {**os.environ}
-    env["GOOGLE_APPLICATION_CREDENTIALS"] = os.path.expanduser(
-        "~/.config/gcloud/application_default_credentials.json"
-    )
-    extra = []
-    try:
-        files = gdrive.list_models()
-        fid = next((f["id"] for f in files if f["name"].lower().endswith(".gguf")), None)
-        c = gdrive.creds()
-        if fid and c:
-            if not c.valid and c.refresh_token:
-                from google.auth.transport.requests import Request
-                c.refresh(Request())
-            ctx = config().get("context", 65536)
-            extra = ["--env", "DRIVE_TOKEN=" + c.token, "--env", "DRIVE_FILE_ID=" + fid,
-                     "--env", "CTX=" + str(ctx)]
-    except Exception:
-        pass
+    cfg = gdrive.load_config()
+    ctx = str(cfg.get("context", 65536))
+    files = gdrive.list_models()
+    gguf = next((f for f in files if f["name"].lower().endswith(".gguf")), None)
+    c = gdrive.creds()
+    if not gguf or not c:
+        raise RuntimeError("modelo ou token Google indisponivel")
+    if not c.valid and c.refresh_token:
+        from google.auth.transport.requests import Request
+        c.refresh(Request())
+    tag = "local:" + gguf["name"][:-5]
 
-    log = open(os.path.join(ROOT, "setup.log"), "w")
-    proc = subprocess.Popen(
-        [COLAB, "--auth", "adc", "exec", "-s", SESSION,
-         "-f", REMOTE_SCRIPT, "--timeout", "0"] + extra,
-        stdout=log, stderr=subprocess.STDOUT, env=env,
-    )
-    state = load_state()
-    state["pid"] = proc.pid
-    save_state(state)
+    cli("upload", "-s", SESSION, REMOTE_SH, "/content/setup_remote.sh", timeout=120)
 
+    def q(v):
+        return "'" + str(v).replace("'", "'\\''") + "'"
+
+    env_lines = [
+        "OLLAMA_DIR=" + q("/content/drive/MyDrive/modelos/ollama"),
+        "DRIVE_TOKEN=" + q(c.token),
+        "DRIVE_FILE_ID=" + q(gguf["id"]),
+        "CTX=" + q(ctx),
+        "EXPECTED=" + q(gguf.get("size", "0")),
+        "TAG=" + q(tag),
+    ]
+    env_text = "export " + "\nexport ".join(env_lines) + "\n"
+    body = (
+        "import subprocess\n"
+        "open('/content/setup_env.sh','w').write(%r)\n"
+        "subprocess.Popen(['bash','-lc','source /content/setup_env.sh; nohup bash /content/setup_remote.sh >/dev/null 2>&1 &'], start_new_session=True)\n"
+        "print('LAUNCHED')\n"
+    ) % env_text
+    r = subprocess.run([COLAB, "--auth", "adc", "exec", "-s", SESSION],
+                       input=body, capture_output=True, text=True, timeout=120)
+    if "LAUNCHED" not in (r.stdout or ""):
+        raise RuntimeError("launcher falhou: " + (r.stdout + r.stderr)[-500:])
+
+    poll = ("import os\n"
+            "p='/content/base_url.txt'\n"
+            "print('BASE_URL=' + open(p).read().strip() if os.path.exists(p) else 'PENDING')\n"
+            "print(open('/content/setup.log').read()[-600:] if os.path.exists('/content/setup.log') else '')\n")
     log_path = os.path.join(ROOT, "setup.log")
-    for _ in range(300):  # até ~25 min
-        time.sleep(2)
-        try:
-            text = open(log_path).read()
-        except Exception:
-            continue
-        m = re.search(r"BASE_URL=(\S+)", text)
+    for _ in range(120):
+        time.sleep(10)
+        pr = subprocess.run([COLAB, "--auth", "adc", "exec", "-s", SESSION],
+                            input=poll, capture_output=True, text=True, timeout=90)
+        out = (pr.stdout or "")
+        with open(log_path, "w") as f:
+            f.write(out[-2000:])
+        m = re.search(r"BASE_URL=(\S+)", out)
         if m:
             state = load_state()
             state["base_url"] = m.group(1)
             save_state(state)
             return state["base_url"]
-        if proc.poll() is not None:
-            raise RuntimeError("exec terminou antes da URL: " + text[-800:])
-    raise RuntimeError("setup não entregou a BASE_URL a tempo; veja setup.log")
+        if "FALHA" in out:
+            raise RuntimeError("setup falhou: " + out[-600:])
+    raise RuntimeError("timeout aguardando setup")
 
 
 def stop():
