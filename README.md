@@ -15,6 +15,8 @@ Fork de **[nazdridoy/nazOllama_colab_API](https://github.com/nazdridoy/nazOllama
 
 A interface já vem com essa URL e esse nome preenchidos. O envio é direto: HuggingFace → Google Drive, sem baixar no Mac.
 
+Depois de selecionar o `.gguf` na interface e ligar o Colab, o notebook cria o modelo no Ollama com a tag `local:Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated-IQ3_S1` (sem `.gguf`) e `num_ctx=65536`. É esse nome que você envia no campo `model` da API `/v1/chat/completions`.
+
 ## Estrutura
 
 ```
