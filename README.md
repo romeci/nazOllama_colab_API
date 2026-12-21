@@ -27,7 +27,7 @@ Seu cliente do tipo **Computador / Desktop app** está correto: a doc oficial di
 1. **Habilite as APIs no mesmo projeto:** abra https://console.cloud.google.com/apis/library, busque e habilite **Google Drive API** e **Colab API**.
 2. **Público-alvo e escopos** (se o projeto estiver em modo *External*):
    - **Público-alvo** → adicione seu e-mail como **usuário de teste**;
-   - **Acesso a dados** → confira os escopos `https://www.googleapis.com/auth/drive` e `https://www.googleapis.com/auth/cloud-platform` (o app os pede automaticamente).
+   - **Acesso a dados** → confira os escopos `https://www.googleapis.com/auth/drive` e `https://www.googleapis.com/auth/colaboratory` (o app os pede automaticamente). O escopo do Colab é obrigatório para ligar/desligar runtimes pela interface.
    - Alternativa recomendada para uso pessoal: **Personal mode** (https://console.cloud.google.com/auth/overview/personal) — cria o cliente em uma etapa, sem verificação e sem a expiração de 7 dias do token de teste.
 3. **Credenciais:** na raiz do repositório, crie **`.env`** (está no `.gitignore`) com o que está no seu cofre de senhas:
 

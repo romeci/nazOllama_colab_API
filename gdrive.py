@@ -15,7 +15,7 @@ DOWNLOADS = os.path.join(BASE, "downloads")
 
 SCOPES = [
     "https://www.googleapis.com/auth/drive",
-    "https://www.googleapis.com/auth/cloud-platform",
+    "https://www.googleapis.com/auth/colaboratory",
 ]
 FOLDER_NAME = "modelos"
 
