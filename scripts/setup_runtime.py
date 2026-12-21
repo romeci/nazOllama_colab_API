@@ -65,6 +65,7 @@ print("[setup] subindo ollama...")
 subprocess.Popen(
     ["ollama", "serve"], env=env,
     stdout=open("/tmp/ollama.log", "w"), stderr=subprocess.STDOUT,
+    stdin=subprocess.DEVNULL, start_new_session=True,
 )
 for _ in range(90):
     if http_ok("http://127.0.0.1:11434/api/tags"):
@@ -130,7 +131,7 @@ async def proxy(path: str, request: Request):
     req = client.build_request(request.method, url, headers=headers, content=body)
 
     # Requisições normais (/models, /api/ps, /api/tags) são JSON simples.
-    if request.method == "GET" or b"\"stream\"" not in body or b"true" not in body:
+    if request.method == "GET" or b'stream' not in body or b"true" not in body:
         resp = await client.send(req, stream=True)
         content = await resp.aread()
         await resp.aclose()
@@ -176,6 +177,7 @@ print("[setup] subindo proxy sem senha...")
 subprocess.Popen(
     ["python", "/tmp/api_proxy.py"],
     stdout=open("/tmp/proxy.log", "w"), stderr=subprocess.STDOUT,
+    stdin=subprocess.DEVNULL, start_new_session=True,
 )
 for _ in range(30):
     if http_ok("http://127.0.0.1:8000/health"):
@@ -188,6 +190,7 @@ print("[setup] abrindo tunnel...")
 subprocess.Popen(
     ["cloudflared", "tunnel", "--url", "http://127.0.0.1:8000"],
     stdout=open("/tmp/tunnel.log", "w"), stderr=subprocess.STDOUT,
+    stdin=subprocess.DEVNULL, start_new_session=True,
 )
 url = None
 for _ in range(60):
@@ -204,6 +207,4 @@ base_url = url + "/v1"
 with open("/content/base_url.txt", "w") as f:
     f.write(base_url)
 print("BASE_URL=" + base_url)
-print("[setup] pronto. Mantendo a sessão viva...")
-while True:
-    time.sleep(60)
+print("[setup] pronto. Serviços em segundo plano.")

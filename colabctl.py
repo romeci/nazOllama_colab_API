@@ -163,8 +163,6 @@ def start():
     log_path = os.path.join(ROOT, "setup.log")
     for _ in range(300):  # até ~25 min
         time.sleep(2)
-        if proc.poll() is not None:
-            raise RuntimeError("exec terminou antes da URL: " + open(log_path).read()[-800:])
         try:
             text = open(log_path).read()
         except Exception:
@@ -175,6 +173,8 @@ def start():
             state["base_url"] = m.group(1)
             save_state(state)
             return state["base_url"]
+        if proc.poll() is not None:
+            raise RuntimeError("exec terminou antes da URL: " + text[-800:])
     raise RuntimeError("setup não entregou a BASE_URL a tempo; veja setup.log")
 
 
