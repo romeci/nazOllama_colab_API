@@ -23,6 +23,7 @@ JOBS_FILE = os.path.join(BASE, "jobs.json")
 OPENCODE_CONFIG = "/Users/dev/.config/opencode/opencode.json"
 
 app = Flask(__name__)
+app.config["TEMPLATES_AUTO_RELOAD"] = True
 app.secret_key = os.environ.get("FLASK_SECRET") or secrets.token_hex(32)
 UPLOADS = {}
 START_JOBS = {}
