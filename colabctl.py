@@ -83,6 +83,22 @@ def save_state(s):
         json.dump(s, f, indent=2)
 
 
+def cli_stop_all_sessions():
+    """Encerra TODAS as sessões da CLI, inclusive as criadas sem nome."""
+    r = cli("sessions", timeout=120)
+    text = (r.stdout or "") + (r.stderr or "")
+    names = []
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("[") and "]" in line:
+            name = line.split("]", 1)[1].split("|", 1)[0].strip()
+            if name and name.lower() not in ("no active sessions found on server.",):
+                names.append(name)
+    for n in names:
+        cli("stop", "-s", n, timeout=180)
+    return names
+
+
 def _session_ready():
     r = cli("status", "-s", SESSION, timeout=120)
     return "READY" in ((r.stdout or "") + (r.stderr or ""))
@@ -91,15 +107,11 @@ def _session_ready():
 def start():
     """Reaproveita o runtime T4 (sem desligar a VM) e sobe tudo por API."""
     stop_all()
-    if _session_ready():
-        # Limpa qualquer execução anterior sem perder os arquivos da VM.
-        cli("restart-kernel", "-s", SESSION, timeout=180)
-    else:
-        cli("stop", "-s", SESSION, timeout=120)
-        r = cli("new", "-s", SESSION, "--gpu", "T4", timeout=300)
-        output = (r.stdout or "") + (r.stderr or "")
-        if "READY" not in output:
-            raise RuntimeError("colab new falhou: " + output[-500:])
+    cli_stop_all_sessions()
+    r = cli("new", "-s", SESSION, "--gpu", "T4", timeout=300)
+    output = (r.stdout or "") + (r.stderr or "")
+    if "READY" not in output:
+        raise RuntimeError("colab new falhou: " + output[-500:])
     state = load_state()
     state["base_url"] = None
     state["pid"] = None
