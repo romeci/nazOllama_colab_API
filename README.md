@@ -1,66 +1,58 @@
-# nazOllama Colab API 🦙
+# Colab GPU + Modelos — Gerenciador (fork)
 
-Run Ollama models on Google Colab's free T4 GPU and expose a compatible API endpoint accessible from anywhere!
+Fork de **[nazdridoy/nazOllama_colab_API](https://github.com/nazdridoy/nazOllama_colab_API)** (MIT), adaptado para:
 
-## 🌟 Features
+- rodar modelos em uma **GPU T4 16 GB do Google Colab** (plano Google AI Pro);
+- guardar os modelos no **Google Drive** (sua cota de 5 TB), não no disco efêmero;
+- expor uma **API OpenAI-compatible `/v1`** com chave de acesso;
+- **interface web** para: conectar o Drive, enviar/baixar modelos, selecionar qual usar, ligar/desligar a GPU.
 
-- Run Ollama on Google Colab's free GPU (T4)
-- OpenAI-compatible API endpoint via Cloudflare Tunnel
-- Support for multiple Ollama models
-- Persistent URL storage via Filebin
-- Easy-to-use Jupyter notebook interface
+## Estrutura
 
-## 🚀 Quick Start
-
-1. Open the notebook in Google Colab: [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/nazdridoy/nazOllama_colab_API/blob/main/nazOllama_colab_API.ipynb)
-
-2. Run the blocks in order:
-   - Check GPU availability
-   - Install Ollama and Cloudflare Tunnel
-   - Start Ollama server
-   - Pull your desired model
-   - List available models
-   - Expose the API via Cloudflare Tunnel
-
-## 📚 Supported Models
-
-- deepseek-r1
-- llama3.2
-- qwen2.5
-- mistral
-- qwen2.5-coder
-- mixtral
-- *Any other Ollama-compatible model*
-
-## 🔧 API Usage
-
-Once the API is exposed, you can use it like this:
 ```
-curl -X POST http://<your-api-url>/api/generate \
-  -H "Content-Type: application/json" \
-  -d '{"model":"llama3.2:3b","prompt":"Hello, how are you?"}'
+app.py                  interface web (http://localhost:8099)
+gdrive.py               OAuth + Drive: listar, enviar, baixar modelos
+colabctl.py             Colab REST API: listar/encerrar runtimes
+templates/index.html    interface
+notebooks/              notebook adaptado, rodado dentro do Colab
+config.json             modelo selecionado + chave da API (gerado, não versionado)
+credentials.json        OAuth do Google (você fornece, não versionado)
+token.json              sessão autorizada (gerado, não versionado)
 ```
 
-## ⚠️ Important Notes
+## Preparação única (você faz uma vez)
 
-- The Colab session will disconnect after 90 minutes of inactivity
-- GPU runtime is limited to 3-12 hours per session ( Resources offered free of charge are not guaranteed.)
-- Use responsibly and in accordance with Google Colab's terms of service
+1. https://console.cloud.google.com → crie/selecione um projeto.
+2. **APIs & Services → Library** → habilite **Google Drive API** e **Colab API**.
+3. **APIs & Services → OAuth consent screen** → configure como *External* e adicione seu e-mail como **test user**.
+4. **Credentials → Create Credentials → OAuth client ID** → tipo **Desktop app**.
+5. Em **Authorized redirect URIs**, adicione: `http://localhost:8099/oauth2callback`.
+6. Baixe o JSON e salve na raiz deste repositório com o nome **`credentials.json`**.
 
-## 🤝 Contributing
+## Como usar
 
-Contributions are welcome! Feel free to open issues or submit pull requests.
+```bash
+./run.sh
+```
 
-## 📄 License
+Abre http://localhost:8099 no navegador padrão.
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+Na interface:
 
-## 🙏 Acknowledgments
+1. **Conectar Google** — abre seu navegador para autorizar Drive + Colab (faça login com a conta do Google AI Pro/Jio).
+2. **Enviar modelo para o Drive** — escolha um arquivo local (GGUF/Safetensors/etc.).
+   Ou **Atualizar lista** e **Baixar** para trazer um modelo do Drive para a pasta `downloads/`.
+3. Clique no nome do modelo na lista para **selecioná-lo**.
+4. **Gerar chave** + **Salvar configuração**.
+5. **Ligar GPU e abrir Colab** — a interface gera o notebook já com o modelo e a chave, sobe para o Drive e abre no Colab. Rode as células em ordem e autorize o Drive quando pedir.
+6. Copie a **BASE URL** e a **API KEY** impressas pelo notebook e use em qualquer agente.
+7. **Desligar GPU (economizar cota)** — encerra os runtimes ativos pela API do Colab.
 
-- [Ollama](https://ollama.ai/) for the amazing model serving framework
-- [Cloudflare](https://www.cloudflare.com/) for the tunnel service
-- [Google Colab](https://colab.research.google.com) for providing free GPU access
+> A URL do túnel muda a cada execução. Atualize seus clientes com a nova BASE URL.
 
-## 👤 Author
+## Observações
 
-- [@nazdridoy](https://github.com/nazdridoy)
+- O endpoint exposto pelo notebook é `<URL do túnel>/v1`, com `Authorization: Bearer <API KEY>`.
+- O túnel é configurável no notebook (Cloudflare/ngrok/localtunnel).
+- Enquanto o runtime estiver ligado, compute units são consumidos. Desligue quando terminar.
+- `credentials.json`, `token.json` e `config.json` estão no `.gitignore` — nunca commite suas credenciais.

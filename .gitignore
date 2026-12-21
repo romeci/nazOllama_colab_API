@@ -1,0 +1,10 @@
+credentials.json
+token.json
+token_*.json
+__pycache__/
+*.pyc
+venv/
+downloads/
+.DS_Store
+config.local.json
+config.json

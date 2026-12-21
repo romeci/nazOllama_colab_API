@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Colab GPU + Modelos</title>
+<style>
+  :root { color-scheme: dark; }
+  body { font-family: -apple-system, system-ui, sans-serif; background:#0f1115; color:#e8eaed; margin:0; padding:24px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:#9aa0a6; font-size:13px; margin-bottom:20px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; }
+  .card { background:#1b1e24; border:1px solid #2a2e37; border-radius:12px; padding:16px; }
+  .card h2 { font-size:14px; margin:0 0 12px; color:#c9d1d9; text-transform:uppercase; letter-spacing:.06em; }
+  button, .btn { background:#3b82f6; color:#fff; border:0; border-radius:8px; padding:9px 13px; font-size:13px; cursor:pointer; }
+  button.secondary { background:#2a2e37; color:#e8eaed; }
+  button.danger { background:#7f1d1d; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  input[type=text] { width:100%; box-sizing:border-box; background:#0f1115; color:#e8eaed; border:1px solid #2a2e37; border-radius:8px; padding:9px; margin:6px 0; }
+  .row { display:flex; gap:8px; align-items:center; margin:6px 0; }
+  .status { display:inline-block; padding:3px 8px; border-radius:20px; font-size:12px; }
+  .on { background:#14532d; color:#86efac; }
+  .off { background:#3f3f46; color:#d4d4d8; }
+  ul { list-style:none; padding:0; margin:0; max-height:260px; overflow:auto; }
+  li { padding:8px; border-bottom:1px solid #2a2e37; display:flex; justify-content:space-between; gap:8px; align-items:center; font-size:13px; }
+  li.selected { background:#1e3a5f; }
+  code { background:#0f1115; padding:8px; display:block; border-radius:8px; font-size:12px; word-break:break-all; color:#93c5fd; }
+  .msg { color:#fbbf24; font-size:12px; min-height:16px; margin-top:8px; }
+</style>
+</head>
+<body>
+<h1>GPU T4 16 GB — Gerenciador</h1>
+<div class="sub">Fork de <b>nazOllama_colab_API</b> · modelos no Google Drive · API OpenAI-compatible /v1</div>
+
+<div class="grid">
+  <div class="card">
+    <h2>Status</h2>
+    <div class="row"><span>Google Drive</span><span id="google-status" class="status off">desconectado</span></div>
+    <div class="row"><span>Runtimes ativos</span><b id="runtime-count">0</b></div>
+    <button id="btn-auth">Conectar Google</button>
+    <div class="msg" id="msg-status"></div>
+  </div>
+
+  <div class="card">
+    <h2>Modelos no Drive</h2>
+    <ul id="models"></ul>
+    <div class="row" style="margin-top:12px">
+      <input type="file" id="file-input" style="display:none">
+      <button class="secondary" id="btn-upload">Enviar modelo para o Drive</button>
+      <button class="secondary" id="btn-refresh">Atualizar lista</button>
+    </div>
+    <div class="msg" id="msg-models"></div>
+  </div>
+
+  <div class="card">
+    <h2>Configuração da API</h2>
+    <div class="row"><span>Modelo selecionado</span><b id="model-selected">nenhum</b></div>
+    <div class="row">
+      <input type="text" id="api-key" placeholder="chave da API">
+      <button class="secondary" id="btn-newkey">Gerar chave</button>
+    </div>
+    <button id="btn-save">Salvar configuração</button>
+    <div class="msg" id="msg-config"></div>
+  </div>
+
+  <div class="card">
+    <h2>Ligar / Desligar</h2>
+    <div class="row"><button id="btn-start">Ligar GPU e abrir Colab</button></div>
+    <div class="row"><button class="danger" id="btn-stop">Desligar GPU (economizar cota)</button></div>
+    <div id="endpoint" style="margin-top:12px; display:none">
+      <div>BASE URL (cole no seu agente):</div>
+      <code id="base-url"></code>
+      <div style="margin-top:8px">API KEY:</div>
+      <code id="api-key-out"></code>
+      <button class="secondary" id="btn-copy" style="margin-top:8px">Copiar tudo</button>
+    </div>
+    <div class="msg" id="msg-run"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let selected = null;
+let files = [];
+
+async function api(path, opts={}) {
+  const r = await fetch(path, opts);
+  return r.json();
+}
+
+async function loadStatus() {
+  const s = await api('/api/status');
+  const g = $('google-status');
+  g.textContent = s.connected ? 'conectado' : 'desconectado';
+  g.className = 'status ' + (s.connected ? 'on' : 'off');
+  $('runtime-count').textContent = s.runtimes || 0;
+  if (s.config) {
+    $('model-selected').textContent = s.config.model || 'nenhum';
+    $('api-key').value = s.config.api_key || '';
+    selected = s.config.model || null;
+    if (s.config.api_key) showEndpoint(s.config.api_key);
+  }
+  if (s.connected) loadModels();
+}
+
+async function loadModels() {
+  const r = await api('/api/models');
+  if (!r.ok) { $('msg-models').textContent = r.error || ''; return; }
+  files = r.files || [];
+  const ul = $('models');
+  ul.innerHTML = '';
+  files.forEach(f => {
+    const li = document.createElement('li');
+    if (f.name === selected) li.className = 'selected';
+    const name = document.createElement('span');
+    name.textContent = f.name + ' · ' + (f.size ? (f.size/1e6).toFixed(0)+' MB' : '');
+    name.style.cursor = 'pointer';
+    name.onclick = async () => {
+      selected = f.name;
+      await api('/api/config', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({model:f.name})});
+      loadStatus();
+    };
+    const dl = document.createElement('button');
+    dl.className = 'secondary'; dl.textContent = 'Baixar';
+    dl.onclick = async () => {
+      const d = await api('/api/download', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:f.id, name:f.name})});
+      $('msg-models').textContent = d.ok ? 'Baixado: ' + d.path : (d.error||'erro');
+    };
+    li.appendChild(name); li.appendChild(dl); ul.appendChild(li);
+  });
+}
+
+function showEndpoint(key) {
+  $('endpoint').style.display = 'block';
+  const base = (window._base || '') + '/v1';
+  $('base-url').textContent = base;
+  $('api-key-out').textContent = key;
+}
+
+$('btn-auth').onclick = async () => {
+  const r = await api('/api/auth', {method:'POST'});
+  $('msg-status').textContent = r.ok ? 'Abrindo o navegador para autorizar…' : (r.error||'');
+};
+$('btn-refresh').onclick = loadModels;
+$('btn-upload').onclick = () => $('file-input').click();
+$('file-input').onchange = async e => {
+  const fd = new FormData(); fd.append('file', e.target.files[0]);
+  const r = await fetch('/api/upload', {method:'POST', body:fd}).then(r=>r.json());
+  $('msg-models').textContent = r.ok ? 'Enviado: ' + (r.file&&r.file.name) : (r.error||'');
+  loadModels();
+};
+$('btn-newkey').onclick = () => {
+  const k = Array.from(crypto.getRandomValues(new Uint8Array(18))).map(b=>'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_'[b%64]).join('');
+  $('api-key').value = k;
+};
+$('btn-save').onclick = async () => {
+  const r = await api('/api/config', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({model:selected, api_key:$('api-key').value})});
+  $('msg-config').textContent = r.ok ? 'Salvo' : (r.error||'');
+  loadStatus();
+};
+$('btn-start').onclick = async () => {
+  const r = await api('/api/start', {method:'POST'});
+  if (r.ok) { window._base = r.url.replace('/drive/', '/drive/'); $('msg-run').textContent = 'Colab aberto. Rode as células e copie a BASE URL impressa no notebook.'; showEndpoint(r.api_key); }
+  else $('msg-run').textContent = r.error||'';
+  loadStatus();
+};
+$('btn-stop').onclick = async () => {
+  const r = await api('/api/stop', {method:'POST'});
+  $('msg-run').textContent = 'Runtimes encerrados: ' + (r.deletados||0);
+  loadStatus();
+};
+$('btn-copy').onclick = () => {
+  const txt = $('base-url').textContent + '\n' + $('api-key-out').textContent;
+  navigator.clipboard.writeText(txt).then(()=> $('msg-run').textContent='Copiado');
+};
+
+loadStatus();
+</script>
+</body>
+</html>
