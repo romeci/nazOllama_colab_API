@@ -186,15 +186,15 @@ for _ in range(30):
 else:
     raise RuntimeError("Proxy não subiu: " + open("/tmp/proxy.log").read()[-500:])
 
-print("[setup] abrindo tunnel...")
+print("[setup] abrindo tunnel (localtunnel)...")
 subprocess.Popen(
-    ["cloudflared", "tunnel", "--url", "http://127.0.0.1:8000"],
+    ["npx", "-y", "localtunnel", "--port", "8000"],
     stdout=open("/tmp/tunnel.log", "w"), stderr=subprocess.STDOUT,
     stdin=subprocess.DEVNULL, start_new_session=True,
 )
 url = None
 for _ in range(60):
-    m = re.search(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com",
+    m = re.search(r"https://[a-zA-Z0-9-]+\.loca\.lt",
                   open("/tmp/tunnel.log").read())
     if m:
         url = m.group(0)
