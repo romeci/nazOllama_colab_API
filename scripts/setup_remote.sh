@@ -50,13 +50,28 @@ echo "sha256=$GOT"
 [ "$GOT" = "$SHA256" ] || echo "AVISO: sha256 diferente (seguindo mesmo assim)"
 
 echo "[4/6] subindo llama-server (64K, -ngl 99)"
-CU12=$(python -c "import nvidia.cuda_runtime, nvidia.cublas, os; print(os.path.dirname(os.path.dirname(nvidia.cuda_runtime.__file__)))" 2>/dev/null)
-if [ -z "$CU12" ] || [ ! -f "$CU12/cuda_runtime/lib/libcudart.so.12" ]; then
+CU12=$(python - <<'PYEOF'
+import importlib.util, os
+r = importlib.util.find_spec("nvidia.cuda_runtime")
+c = importlib.util.find_spec("nvidia.cublas")
+if r and c:
+    p = list(r.submodule_search_locations)[0]
+    print(os.path.dirname(os.path.dirname(p)))
+PYEOF
+)
+if [ -z "$CU12" ] || [ ! -f "$CU12/nvidia/cuda_runtime/lib/libcudart.so.12" ]; then
   echo "instalando libs CUDA 12 (pip)..."
   pip -q install nvidia-cuda-runtime-cu12 nvidia-cublas-cu12 || { echo "FALHA pip cuda12"; exit 1; }
-  CU12=$(python -c "import nvidia.cuda_runtime, nvidia.cublas, os; print(os.path.dirname(os.path.dirname(nvidia.cuda_runtime.__file__)))")
+  CU12=$(python - <<'PYEOF'
+import importlib.util, os
+r = importlib.util.find_spec("nvidia.cuda_runtime")
+if r:
+    p = list(r.submodule_search_locations)[0]
+    print(os.path.dirname(os.path.dirname(p)))
+PYEOF
+)
 fi
-export LD_LIBRARY_PATH=/opt/llama:$CU12/cuda_runtime/lib:$CU12/cublas/lib:$LD_LIBRARY_PATH
+export LD_LIBRARY_PATH=/opt/llama:$CU12/nvidia/cuda_runtime/lib:$CU12/nvidia/cublas/lib:$LD_LIBRARY_PATH
 nohup /opt/llama/llama-server \
   -m "$MODEL_LOCAL" --host 127.0.0.1 --port $PORT --alias bonsai2 \
   -ngl 99 -c 65536 -fa on -ctk q4_0 -ctv q4_0 --jinja \
