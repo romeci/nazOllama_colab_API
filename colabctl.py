@@ -155,7 +155,8 @@ def start():
     want = cfg.get("model", "")
     gguf = next((f for f in files if f["name"] == want), None)
     if gguf is None:
-        raise RuntimeError("modelo configurado %r nao esta no Drive" % want)
+        # ainda nao subiu para o Drive: a VM baixa da HuggingFace
+        gguf = {"id": "", "name": want}
     c = gdrive.creds()
     if not c:
         raise RuntimeError("token Google indisponivel")

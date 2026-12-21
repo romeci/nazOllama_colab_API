@@ -5,7 +5,7 @@
 exec > /content/setup.log 2>&1
 set -u
 
-ENGINE_URL="https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12128-d7b2896/llama-prism-b12128-d7b2896-bin-linux-cuda-12.4-x64.tar.gz"
+ENGINE_URL="https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12128-d7b2896/llama-prism-b12128-d7b2896-bin-linux-cuda-13.3-x64.tar.gz"
 MODEL_LOCAL="/content/bonsai.gguf"
 EXPECTED="7657489696"
 SHA256="a4e4c7b578131595c1694354bd6c74d00920df1f5082647a6126899753ebebf8"
@@ -19,11 +19,12 @@ pkill -f 'ollama serve' 2>/dev/null || true
 sleep 1
 
 echo "[1/6] motor llama.cpp PrismML"
-if [ ! -x /opt/llama/llama-server ]; then
+if [ ! -x /opt/llama/llama-server ] || [ -f /opt/llama/.cuda12 ]; then
   mkdir -p /opt/llama
   curl -L --fail -o /tmp/llama.tar.gz "$ENGINE_URL" || { echo "FALHA download motor"; exit 1; }
   tar -xzf /tmp/llama.tar.gz -C /tmp
   D=$(find /tmp -maxdepth 2 -type d -name 'llama-prism-*' | head -1)
+  rm -rf /opt/llama; mkdir -p /opt/llama
   cp -a "$D"/. /opt/llama/
   chmod +x /opt/llama/llama-server
   rm -rf /tmp/llama.tar.gz "$D"
@@ -31,10 +32,16 @@ fi
 /opt/llama/llama-server --version 2>&1 | head -2
 
 echo "[2/6] modelo"
+HF_URL="https://huggingface.co/BoldingBuilds/Ternary-Bonsai-2-27B-Abliterated-v2-PQ2_0-MTP-GGUF/resolve/main/Ternary-Bonsai-2-27B-Abliterated-v2-PQ2_0-MTP.gguf"
 SZ=0; [ -f "$MODEL_LOCAL" ] && SZ=$(stat -c%s "$MODEL_LOCAL")
 if [ "$SZ" != "$EXPECTED" ]; then
-  echo "copiando do Drive ($EXPECTED bytes)..."
-  curl -L --fail -H "Authorization: Bearer $DRIVE_TOKEN" -o "$MODEL_LOCAL" "https://www.googleapis.com/drive/v3/files/$DRIVE_FILE_ID?alt=media" || { echo "FALHA copia Drive"; exit 1; }
+  if [ -n "${DRIVE_FILE_ID:-}" ]; then
+    echo "copiando do Google Drive ($EXPECTED bytes)..."
+    curl -L --fail -H "Authorization: Bearer $DRIVE_TOKEN" -o "$MODEL_LOCAL" "https://www.googleapis.com/drive/v3/files/$DRIVE_FILE_ID?alt=media" || { echo "FALHA copia Drive"; exit 1; }
+  else
+    echo "Drive ainda sem o arquivo; baixando da HuggingFace..."
+    curl -L --fail -C - -o "$MODEL_LOCAL" "$HF_URL" || { echo "FALHA download HF"; exit 1; }
+  fi
 fi
 echo "[3/6] conferindo sha256"
 GOT=$(sha256sum "$MODEL_LOCAL" | cut -d' ' -f1)
@@ -42,7 +49,7 @@ echo "sha256=$GOT"
 [ "$GOT" = "$SHA256" ] || echo "AVISO: sha256 diferente (seguindo mesmo assim)"
 
 echo "[4/6] subindo llama-server (64K, -ngl 99)"
-export LD_LIBRARY_PATH=/opt/llama:$LD_LIBRARY_PATH
+export LD_LIBRARY_PATH=/opt/llama:/usr/local/cuda/lib64:$LD_LIBRARY_PATH
 nohup /opt/llama/llama-server \
   -m "$MODEL_LOCAL" --host 127.0.0.1 --port $PORT --alias bonsai2 \
   -ngl 99 -c 65536 -fa on -ctk q4_0 -ctv q4_0 --jinja \
