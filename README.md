@@ -20,21 +20,31 @@ config.json             modelo selecionado + chave da API (gerado, não versiona
 token.json              sessão autorizada (gerado, não versionado)
 ```
 
-## Preparação única (você faz uma vez)
+## Preparação única (doc atual — 21/12/2026)
 
-1. https://console.cloud.google.com → crie/selecione um projeto.
-2. **APIs & Services → Library** → habilite **Google Drive API** e **Colab API**.
-3. **APIs & Services → OAuth consent screen** → configure como *External* e adicione seu e-mail como **test user**.
-4. **Credentials → Create Credentials → OAuth client ID** → tipo **Desktop app**.
-5. Em **Authorized redirect URIs**, adicione: `http://localhost:8099/oauth2callback`.
-6. Na raiz do repositório, crie um arquivo **`.env`** (está no `.gitignore`) com as credenciais do seu cofre de senhas:
+Seu cliente do tipo **Computador / Desktop app** está correto: a documentação oficial diz que **não aparece campo de URL na criação** para esse tipo. Isso é normal, não está faltando nada.
+
+1. **Habilite as APIs no mesmo projeto:** abra https://console.cloud.google.com/apis/library, busque e habilite **Google Drive API** e **Colab API**.
+2. **Cadastre a URL de retorno no cliente já criado:**
+   - https://console.cloud.google.com/auth/clients
+   - clique no **lápis** ao lado do cliente `gpu`;
+   - em **URIs de redirecionamento autorizados**, adicione `http://localhost:8099/oauth2callback` (ou `http://127.0.0.1:8099/oauth2callback`) e salve.
+   - A propagação pode levar alguns minutos.
+   - Se esse campo **não existir** no seu cliente Desktop, me avise — trocamos para um cliente do tipo **Web application**, onde o campo aparece na criação.
+3. **Público-alvo e escopos** (se o projeto estiver em modo *External*):
+   - **Público-alvo** → adicione seu e-mail como **usuário de teste**;
+   - **Acesso a dados** → confira os escopos `https://www.googleapis.com/auth/drive` e `https://www.googleapis.com/auth/cloud-platform` (o app os pede automaticamente).
+   - Alternativa recomendada para uso pessoal: **Personal mode** (https://console.cloud.google.com/auth/overview/personal) — cria o cliente em uma etapa, sem verificação e sem a expiração de 7 dias do token de teste.
+4. **Credenciais:** na raiz do repositório, crie **`.env`** (está no `.gitignore`) com o que está no seu cofre de senhas:
 
 ```
 GOOGLE_ONE_API_AUTH_CLIENT_ID=seu_client_id
 GOOGLE_ONE_API_AUTH_CLIENT_SECRET=seu_client_secret
 ```
 
-> Se preferir, pode baixar o JSON do OAuth client e salvar como `credentials.json` na raiz — o app usa um ou outro. Você **não precisa** colar esses segredos no chat.
+> O app usa PKCE automaticamente (biblioteca `google-auth-oauthlib`), como exige a doc atual para apps desktop. Você **não precisa** colar esses segredos no chat.
+
+> O JSON do OAuth client que chegou a entrar em um commit local foi removido e o push foi bloqueado antes de sair do seu computador. Se quiser, rotacione o secret no Console por precaução.
 
 ## Como usar
 
