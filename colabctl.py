@@ -106,6 +106,12 @@ def _session_ready():
 
 def start():
     """Reaproveita o runtime T4 (sem desligar a VM) e sobe tudo por API."""
+    old = load_state().get("pid")
+    if old:
+        try:
+            os.kill(old, 15)
+        except Exception:
+            pass
     stop_all()
     cli_stop_all_sessions()
     r = cli("new", "-s", SESSION, "--gpu", "T4", timeout=300)
@@ -134,19 +140,21 @@ def start():
     state["pid"] = proc.pid
     save_state(state)
 
-    local_url = os.path.join(ROOT, "base_url.txt")
-    if os.path.exists(local_url):
-        os.remove(local_url)
+    log_path = os.path.join(ROOT, "setup.log")
     for _ in range(300):  # até ~25 min
-        time.sleep(5)
-        cli("download", "-s", SESSION, "/content/base_url.txt", local_url, timeout=90)
-        if os.path.exists(local_url):
-            url = open(local_url).read().strip()
-            if url:
-                state = load_state()
-                state["base_url"] = url
-                save_state(state)
-                return url
+        time.sleep(2)
+        if proc.poll() is not None:
+            raise RuntimeError("exec terminou antes da URL: " + open(log_path).read()[-800:])
+        try:
+            text = open(log_path).read()
+        except Exception:
+            continue
+        m = re.search(r"BASE_URL=(\S+)", text)
+        if m:
+            state = load_state()
+            state["base_url"] = m.group(1)
+            save_state(state)
+            return state["base_url"]
     raise RuntimeError("setup não entregou a BASE_URL a tempo; veja setup.log")
 
 
