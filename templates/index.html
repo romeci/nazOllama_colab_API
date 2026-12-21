@@ -60,7 +60,9 @@
     <div class="row"><span>Tempo de uso</span><b id="usage-elapsed">0h 00m</b></div>
     <div class="row"><span>Restante na sessão</span><b id="usage-remaining">12h 00m</b></div>
     <div class="row"><span>Sessão reinicia</span><b id="usage-session-reset">—</b></div>
-    <div class="row"><span>Cota renova</span><b id="usage-quota-reset">—</b></div>
+    <div class="row"><span>Cota</span><b>90 dias · depósito mensal na data da assinatura</b></div>
+    <div class="row"><span>Saldo real (colab usage)</span><b id="quota-balance">—</b></div>
+    <div class="row"><span>Taxa de uso</span><b id="quota-rate">—</b></div>
     <div class="row">
       <span>Limite (horas)</span>
       <input type="text" id="usage-limit" style="width:80px" value="12">
@@ -90,7 +92,7 @@
 
   <div class="card">
     <h2>Ligar / Desligar</h2>
-    <div class="row"><button id="btn-start">Ligar GPU e abrir Colab</button></div>
+    <div class="row"><button id="btn-start">Ligar GPU (via API)</button></div>
     <div class="row"><button class="danger" id="btn-stop">Desligar GPU (economizar cota)</button></div>
     <div id="endpoint" style="margin-top:12px">
       <div>Endpoint (sem senha, copie a BASE URL impressa no notebook):</div>
@@ -137,8 +139,11 @@ async function loadStatus() {
   $('usage-elapsed').textContent = fmtDur(u.elapsed);
   $('usage-remaining').textContent = fmtDur(u.remaining);
   $('usage-session-reset').textContent = fmtDate(u.session_reset_at);
-  $('usage-quota-reset').textContent = fmtDate(u.quota_reset_at);
   $('usage-limit').value = u.limit_hours || 12;
+  const q = s.quota || {};
+  $('quota-balance').textContent = q.balance !== undefined ? q.balance + ' CU' : '—';
+  $('quota-rate').textContent = q.rate !== undefined ? q.rate + '/hr' : '—';
+  if (s.endpoint) setEndpoint(s.endpoint.replace(/\/v1$/, ''));
   if (s.connected) loadModels();
 }
 
@@ -226,9 +231,22 @@ $('btn-save').onclick = async () => {
 };
 $('btn-start').onclick = async () => {
   const r = await api('/api/start', {method:'POST'});
-  if (r.ok) { $('msg-run').textContent = 'Colab aberto. Rode as células e copie a BASE URL impressa no notebook.'; }
-  else $('msg-run').textContent = r.error||'';
-  loadStatus();
+  if (!r.ok) { $('msg-run').textContent = r.error||'erro'; return; }
+  $('btn-start').disabled = true;
+  $('msg-run').textContent = 'Provisionando T4, montando Drive e subindo o modelo...';
+  const job = r.job;
+  const timer = setInterval(async () => {
+    const s = await api('/api/start_status/' + job);
+    if (s.state === 'done') {
+      clearInterval(timer); $('btn-start').disabled = false;
+      $('msg-run').textContent = 'Pronto. Endpoint disponível acima.';
+      loadStatus();
+    }
+    if (s.state === 'error') {
+      clearInterval(timer); $('btn-start').disabled = false;
+      $('msg-run').textContent = 'Erro: ' + (s.error||'');
+    }
+  }, 3000);
 };
 $('btn-stop').onclick = async () => {
   const r = await api('/api/stop', {method:'POST'});

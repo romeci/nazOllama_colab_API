@@ -21,6 +21,8 @@ USAGE = os.path.join(BASE, "usage.json")
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET") or secrets.token_hex(32)
 UPLOADS = {}
+START_JOBS = {}
+USAGE_CACHE = {"ts": 0, "data": {}}
 
 
 def config():
@@ -47,6 +49,16 @@ def load_usage():
 def save_usage(u):
     with open(USAGE, "w") as f:
         json.dump(u, f, indent=2)
+
+
+def cached_quota():
+    if time.time() - USAGE_CACHE["ts"] > 60:
+        try:
+            USAGE_CACHE["data"] = colabctl.usage()
+        except Exception:
+            pass
+        USAGE_CACHE["ts"] = time.time()
+    return USAGE_CACHE["data"]
 
 
 def usage_info():
@@ -76,8 +88,11 @@ def usage_info():
             "remaining": int(limit_h * 3600),
             "session_reset_at": None,
         })
-    first = (now.replace(day=1) + timedelta(days=32)).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    out["quota_reset_at"] = first.isoformat(timespec="seconds")
+    out["quota_reset_at"] = None
+    out["quota_note"] = (
+        "Compute units não resetam dia 1: expiram 90 dias após cada depósito, "
+        "e o depósito mensal segue a data da sua assinatura."
+    )
     return out
 
 
@@ -106,6 +121,8 @@ def status():
         "config": cfg,
         "runtimes": len(runtimes),
         "usage": usage_info(),
+        "quota": cached_quota(),
+        "endpoint": colabctl.load_state().get("base_url"),
     })
 
 
@@ -213,31 +230,28 @@ def build_notebook(cfg):
 
 @app.route("/api/start", methods=["POST"])
 def start():
-    cfg = config()
-    if not cfg.get("model"):
-        return jsonify({"ok": False, "error": "selecione um modelo antes"}), 400
-    try:
-        path = build_notebook(cfg)
-        svc = gdrive.service()
-        fid = gdrive.folder_id()
-        from googleapiclient.http import MediaFileUpload
-        file = svc.files().create(
-            body={
-                "name": "colab_gpu_api_configurado_%d.ipynb" % int(time.time()),
-                "parents": [fid],
-            },
-            media_body=MediaFileUpload(path),
-            fields="id",
-        ).execute()
-        url = "https://colab.research.google.com/drive/" + file["id"]
-        u = load_usage()
-        if not u.get("start"):
+    job = secrets.token_hex(4)
+    state = {"state": "running", "error": None, "url": None}
+    START_JOBS[job] = state
+
+    def work():
+        try:
+            u = load_usage()
             u["start"] = datetime.now().isoformat(timespec="seconds")
             save_usage(u)
-        open_browser(url)
-        return jsonify({"ok": True, "url": url, "model": cfg["model"]})
-    except Exception as e:
-        return jsonify({"ok": False, "error": str(e)}), 400
+            state["url"] = colabctl.start()
+            state["state"] = "done"
+        except Exception as e:
+            state["state"] = "error"
+            state["error"] = str(e)
+
+    threading.Thread(target=work, daemon=True).start()
+    return jsonify({"ok": True, "job": job})
+
+
+@app.route("/api/start_status/<job>")
+def start_status(job):
+    return jsonify(START_JOBS.get(job, {"state": "unknown"}))
 
 
 @app.route("/api/stop", methods=["POST"])
@@ -245,7 +259,7 @@ def stop():
     u = load_usage()
     u["start"] = None
     save_usage(u)
-    return jsonify(colabctl.stop_all())
+    return jsonify(colabctl.stop())
 
 
 @app.route("/api/usage", methods=["POST"])

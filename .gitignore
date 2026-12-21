@@ -10,4 +10,5 @@ downloads/
 config.local.json
 config.json
 usage.json
+runtime_state.json
 .env

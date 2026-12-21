@@ -1,8 +1,20 @@
-"""Controle dos runtimes do Colab via Colab REST API (v1beta)."""
+"""Controle do Colab: REST API (runtimes) e google-colab-cli (execução headless)."""
+import json
+import os
+import re
+import subprocess
+
 import gdrive
 
 BASE = "https://colaboratory.googleapis.com/v1beta"
+ROOT = os.path.dirname(os.path.abspath(__file__))
+COLAB = os.path.expanduser("~/.local/bin/colab")
+REMOTE_SCRIPT = os.path.join(ROOT, "scripts", "setup_runtime.py")
+SESSION = "gpuapi"
+STATE = os.path.join(ROOT, "runtime_state.json")
 
+
+# ---------- REST API (assignments) ----------
 
 def _get(path):
     s = gdrive.authorized_session()
@@ -38,3 +50,85 @@ def stop_all():
     for n in names:
         out.append(delete_runtime(n))
     return {"deletados": len(out), "resultados": out}
+
+
+# ---------- google-colab-cli (headless) ----------
+
+def cli(*args, timeout=600):
+    env = {**os.environ}
+    env["GOOGLE_APPLICATION_CREDENTIALS"] = os.path.expanduser(
+        "~/.config/gcloud/application_default_credentials.json"
+    )
+    cmd = [COLAB, "--auth", "adc", *args]
+    try:
+        return subprocess.run(
+            cmd, capture_output=True, text=True, env=env, timeout=timeout
+        )
+    except FileNotFoundError:
+        return subprocess.CompletedProcess(cmd, 1, "", "colab CLI não encontrado")
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(cmd, 1, "", "timeout")
+
+
+def load_state():
+    if os.path.exists(STATE):
+        with open(STATE) as f:
+            return json.load(f)
+    return {"base_url": None}
+
+
+def save_state(s):
+    with open(STATE, "w") as f:
+        json.dump(s, f, indent=2)
+
+
+def start():
+    """Encerra sessões antigas, cria runtime T4 e sobe tudo por API."""
+    stop_all()
+    cli("stop", "-s", SESSION, timeout=120)
+    r = cli("new", "-s", SESSION, "--gpu", "T4", timeout=300)
+    output = (r.stdout or "") + (r.stderr or "")
+    if "READY" not in output:
+        raise RuntimeError("colab new falhou: " + output[-500:])
+    r = cli("drivemount", "-s", SESSION, "/content/drive", timeout=300)
+    output = (r.stdout or "") + (r.stderr or "")
+    if "Mounted" not in output:
+        print("[start] drivemount não disponível; usando HuggingFace como fonte")
+    r = cli("exec", "-s", SESSION, "-f", REMOTE_SCRIPT, timeout=1800)
+    output = (r.stdout or "") + (r.stderr or "")
+    m = re.search(r"BASE_URL=(\S+)", output)
+    if not m:
+        raise RuntimeError("setup falhou: " + output[-1200:])
+    state = load_state()
+    state["base_url"] = m.group(1)
+    save_state(state)
+    return state["base_url"]
+
+
+def stop():
+    r = cli("stop", "-s", SESSION, timeout=180)
+    rest = stop_all()
+    state = load_state()
+    state["base_url"] = None
+    save_state(state)
+    return {
+        "cli": (r.stdout or "")[-300:],
+        "deletados": rest.get("deletados", 0),
+    }
+
+
+def usage():
+    r = cli("usage", timeout=120)
+    text = (r.stdout or "") + (r.stderr or "")
+    out = {}
+    m = re.search(r"balance:\s*([\d.]+)\s*compute units", text)
+    if m:
+        out["balance"] = float(m.group(1))
+    m = re.search(r"rate:\s*([\d.]+)/hr", text)
+    if m:
+        out["rate"] = float(m.group(1))
+    m = re.search(r"assignments:\s*(\d+)", text)
+    if m:
+        out["assignments"] = int(m.group(1))
+    out["raw"] = text.strip()[:300]
+    return out

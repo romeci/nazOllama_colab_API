@@ -15,6 +15,10 @@ CONFIG = os.path.join(BASE, "config.json")
 DOWNLOADS = os.path.join(BASE, "downloads")
 
 SCOPES = [
+    "openid",
+    "https://www.googleapis.com/auth/userinfo.email",
+    "https://www.googleapis.com/auth/userinfo.profile",
+    "https://www.googleapis.com/auth/cloud-platform",
     "https://www.googleapis.com/auth/drive",
     "https://www.googleapis.com/auth/colaboratory",
 ]
@@ -127,7 +131,12 @@ def list_models():
         pageSize=200,
         orderBy="modifiedTime desc",
     ).execute()
-    return res.get("files", [])
+    exts = (".gguf", ".safetensors", ".bin", ".ggml", ".onnx", ".pt", ".ckpt", ".model")
+    return [
+        f for f in res.get("files", [])
+        if f.get("mimeType") != "application/vnd.google-apps.folder"
+        and f["name"].lower().endswith(exts)
+    ]
 
 
 def upload(local_path):
