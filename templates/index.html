@@ -3,302 +3,261 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Colab GPU + Modelos</title>
+<title>Colab GPU · Gerenciador</title>
 <style>
-  :root { color-scheme: dark; }
-  body { font-family: -apple-system, system-ui, sans-serif; background:#0f1115; color:#e8eaed; margin:0; padding:24px; }
-  h1 { font-size:22px; margin:0 0 4px; }
-  .sub { color:#9aa0a6; font-size:13px; margin-bottom:20px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; }
-  .card { background:#1b1e24; border:1px solid #2a2e37; border-radius:12px; padding:16px; }
-  .card h2 { font-size:14px; margin:0 0 12px; color:#c9d1d9; text-transform:uppercase; letter-spacing:.06em; }
-  button, .btn { background:#3b82f6; color:#fff; border:0; border-radius:8px; padding:9px 13px; font-size:13px; cursor:pointer; }
-  button.secondary { background:#2a2e37; color:#e8eaed; }
-  button.danger { background:#7f1d1d; }
-  button:disabled { opacity:.5; cursor:not-allowed; }
-  input[type=text] { width:100%; box-sizing:border-box; background:#0f1115; color:#e8eaed; border:1px solid #2a2e37; border-radius:8px; padding:9px; margin:6px 0; }
-  .row { display:flex; gap:8px; align-items:center; margin:6px 0; }
-  .status { display:inline-block; padding:3px 8px; border-radius:20px; font-size:12px; }
-  .on { background:#14532d; color:#86efac; }
-  .off { background:#3f3f46; color:#d4d4d8; }
-  ul { list-style:none; padding:0; margin:0; max-height:260px; overflow:auto; }
-  li { padding:8px; border-bottom:1px solid #2a2e37; display:flex; justify-content:space-between; gap:6px; align-items:center; font-size:12px; }
-  li span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
-  li button { padding:5px 8px; font-size:11px; flex-shrink:0; }
-  li.selected { background:#1e3a5f; }
-  code { background:#0f1115; padding:8px; display:block; border-radius:8px; font-size:12px; word-break:break-all; color:#93c5fd; }
-  .msg { color:#fbbf24; font-size:12px; min-height:16px; margin-top:8px; }
+:root{
+  color-scheme:dark;
+  --bg:#0b0d11; --surface:#14171d; --surface-2:#1a1e26; --line:#272c36;
+  --text:#e8eaed; --muted:#9aa1ad; --blue:#3d7eff; --red:#c0392b;
+  --green:#1e7a4a; --amber:#d9a441;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  background:var(--bg); color:var(--text); font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  display:flex; flex-direction:column; overflow:hidden;
+}
+header{
+  padding:10px 18px 8px; border-bottom:1px solid var(--line); display:flex;
+  align-items:baseline; gap:14px; flex-shrink:0;
+}
+h1{font-size:17px;font-weight:650;margin:0;letter-spacing:-.01em}
+header .sub{color:var(--muted);font-size:11px}
+main{
+  flex:1; min-height:0; padding:12px; display:grid; gap:12px;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  grid-template-rows:repeat(2,minmax(0,1fr));
+}
+.card{
+  background:var(--surface); border:1px solid var(--line); border-radius:10px;
+  padding:12px 14px; display:flex; flex-direction:column; min-height:0; overflow:hidden;
+}
+.card h2{
+  font-size:10px; letter-spacing:.09em; text-transform:uppercase; color:var(--muted);
+  margin:0 0 10px; font-weight:700; flex-shrink:0;
+}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:23px}
+.row .k{color:var(--muted)}
+.row .v{font-weight:600;text-align:right}
+.pill{padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600}
+.pill.on{background:var(--green);color:#d9f7e5}
+.pill.off{background:#333844;color:#c9ced6}
+button{
+  border:0;border-radius:7px;padding:7px 11px;font-size:12px;font-weight:600;cursor:pointer;
+  background:var(--blue);color:#fff;white-space:nowrap;
+}
+button.secondary{background:var(--surface-2);color:var(--text);border:1px solid var(--line)}
+button.danger{background:var(--red)}
+button:disabled{opacity:.42;cursor:not-allowed}
+input[type=text]{
+  width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);
+  border-radius:7px;padding:7px 9px;font:12px ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+.field{margin-bottom:8px}
+.field label{display:block;color:var(--muted);font-size:11px;margin-bottom:3px}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:8px}
+.msg{color:var(--amber);font-size:11px;min-height:14px;margin-top:5px}
+code{
+  display:block;background:var(--bg);border:1px solid var(--line);border-radius:7px;
+  padding:7px 9px;font:11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;
+  color:#9fc4ff;word-break:break-all;
+}
+#models{list-style:none;padding:0;margin:0;overflow:auto;flex:1;min-height:0}
+#models li{
+  display:flex;align-items:center;gap:6px;padding:6px 4px;border-bottom:1px solid var(--line);
+}
+#models li.selected{background:rgba(61,126,255,.14);border-radius:6px}
+#models .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;font-size:11px}
+#models button{padding:4px 7px;font-size:10px;flex-shrink:0}
+#gpu-log{
+  flex:1;min-height:0;overflow:auto;white-space:pre-wrap;font-size:10px;color:#a9b4c2;
+}
+.hint{color:var(--muted);font-size:11px}
+.state{font-size:13px;font-weight:700;color:#9fc4ff;padding:4px 0}
+.divider{height:1px;background:var(--line);margin:8px 0;flex-shrink:0}
+.scroll-y{overflow:auto;min-height:0;flex:1}
+@media (max-width:1100px){
+  body{overflow:auto}
+  main{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none}
+  .card{min-height:210px}
+}
+@media (max-height:760px){
+  header{padding:6px 14px}
+  main{padding:8px;gap:8px}
+  .card{padding:9px 11px}
+  .row{min-height:20px}
+}
 </style>
 </head>
 <body>
-<h1>GPU T4 16 GB — Gerenciador</h1>
-<div class="sub">Fork de <b>nazOllama_colab_API</b> · modelos no Google Drive · API OpenAI-compatible /v1</div>
+<header>
+  <h1>GPU T4 16 GB · Gerenciador</h1>
+  <span class="sub">Fork de nazOllama_colab_API · modelos no Drive · API OpenAI-compatible /v1 · sem senha</span>
+</header>
 
-<div class="grid">
-  <div class="card">
+<main>
+  <section class="card">
     <h2>Status</h2>
-    <div class="row"><span>Google Drive</span><span id="google-status" class="status off">desconectado</span></div>
-    <div class="row"><span>Runtimes ativos</span><b id="runtime-count">0</b></div>
-    <button id="btn-auth">Conectar Google</button>
+    <div class="row"><span class="k">Google Drive</span><span id="google-status" class="pill off">desconectado</span></div>
+    <div class="row"><span class="k">Runtimes ativos</span><span class="v" id="runtime-count">0</span></div>
+    <div class="row"><span class="k">Sessão</span><span class="v" id="usage-status">parada</span></div>
+    <div class="divider"></div>
+    <div class="row"><span class="k">Compute units</span><span class="v" id="quota-balance">—</span></div>
+    <div class="row"><span class="k">Taxa</span><span class="v" id="quota-rate">—</span></div>
+    <p class="hint">Cota: expira 90 dias após o dépósito; renovação mensal na data da assinatura.</p>
+    <div class="btnrow"><button id="btn-auth">Conectar Google</button></div>
     <div class="msg" id="msg-status"></div>
-  </div>
+  </section>
 
-  <div class="card">
-    <h2>Baixar direto para o Drive</h2>
-    <div>URL (HuggingFace):</div>
-    <input type="text" id="hf-url" value="https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated-GGUF/resolve/main/Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated-IQ3_S1.gguf">
-    <div>Nome no Drive:</div>
-    <input type="text" id="hf-name" value="Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated-IQ3_S1.gguf">
-    <button id="btn-hf">Enviar direto para o Drive</button>
+  <section class="card">
+    <h2>Enviar modelo direto para o Drive</h2>
+    <div class="field"><label>URL (HuggingFace)</label><input type="text" id="hf-url" value="https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated-GGUF/resolve/main/Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated-IQ3_S1.gguf"></div>
+    <div class="field"><label>Nome no Drive</label><input type="text" id="hf-name" value="Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated-IQ3_S1.gguf"></div>
+    <div class="btnrow"><button id="btn-hf">Enviar direto</button><button class="secondary" id="btn-upload">Enviar arquivo local</button></div>
+    <input type="file" id="file-input" style="display:none">
+    <div id="hf-progress" class="hint" style="display:none">0%</div>
     <div class="msg" id="msg-hf"></div>
-    <div id="hf-progress" style="display:none; color:#93c5fd; font-size:13px"></div>
-  </div>
+  </section>
 
-  <div class="card">
+  <section class="card">
     <h2>Tempo / Cota</h2>
-    <div class="row"><span>Sessão</span><b id="usage-status">parada</b></div>
-    <div class="row"><span>Tempo de uso</span><b id="usage-elapsed">0h 00m</b></div>
-    <div class="row"><span>Restante na sessão</span><b id="usage-remaining">12h 00m</b></div>
-    <div class="row"><span>Sessão reinicia</span><b id="usage-session-reset">—</b></div>
-    <div class="row"><span>Cota</span><b>90 dias · depósito mensal na data da assinatura</b></div>
-    <div class="row"><span>Saldo real (colab usage)</span><b id="quota-balance">—</b></div>
-    <div class="row"><span>Taxa de uso</span><b id="quota-rate">—</b></div>
+    <div class="row"><span class="k">Tempo de uso</span><span class="v" id="usage-elapsed">0h 00m</span></div>
+    <div class="row"><span class="k">Restante da sessão</span><span class="v" id="usage-remaining">12h 00m</span></div>
+    <div class="row"><span class="k">Sessão reinicia</span><span class="v" id="usage-session-reset">—</span></div>
+    <div class="divider"></div>
     <div class="row">
-      <span>Limite (horas)</span>
-      <input type="text" id="usage-limit" style="width:80px" value="12">
-      <button class="secondary" id="btn-usage">Salvar</button>
+      <span class="k">Limite (horas)</span>
+      <span style="display:flex;gap:6px"><input type="text" id="usage-limit" style="width:64px" value="12"><button class="secondary" id="btn-usage">Salvar</button></span>
     </div>
-    <div class="msg" id="msg-usage">Estimativa local: a API do Colab não expõe o saldo de compute units.</div>
-  </div>
+    <p class="hint">Estimativa local: a API do Colab não expõe o saldo de compute units.</p>
+    <div class="msg" id="msg-usage"></div>
+  </section>
 
-  <div class="card">
+  <section class="card">
     <h2>Modelos no Drive</h2>
     <ul id="models"></ul>
-    <div class="row" style="margin-top:12px">
-      <input type="file" id="file-input" style="display:none">
-      <button class="secondary" id="btn-upload">Enviar modelo para o Drive</button>
-      <button class="secondary" id="btn-refresh">Atualizar lista</button>
-    </div>
+    <div class="btnrow"><button class="secondary" id="btn-refresh">Atualizar lista</button></div>
     <div class="msg" id="msg-models"></div>
-  </div>
+  </section>
 
-  <div class="card">
-    <h2>Configuração da API</h2>
-    <div class="row"><span>Modelo selecionado</span><b id="model-selected">nenhum</b></div>
-    <button id="btn-save">Salvar configuração</button>
-    <div class="msg">Sem senha: acesso apenas pelo endpoint local.</div>
-    <div class="msg" id="msg-config"></div>
-  </div>
-
-  <div class="card">
-    <h2>GPU / Máquina (tempo real)</h2>
-    <div class="row"><span>Endpoint</span><b id="gpu-status">—</b></div>
-    <div class="row"><span>Latência</span><b id="gpu-latency">—</b></div>
-    <div class="row"><span>Modelo na GPU</span><b id="gpu-model">—</b></div>
-    <div class="row"><span>VRAM usada</span><b id="gpu-vram">—</b></div>
-    <div style="margin-top:8px">Log do runtime:</div>
-    <code id="gpu-log" style="max-height:150px; overflow:auto; white-space:pre-wrap">sem logs</code>
-  </div>
-
-  <div class="card">
-    <h2>Ligar / Desligar</h2>
-    <div class="row"><span>Estado</span><b id="run-state">—</b></div>
-    <div class="row"><button id="btn-start">Ligar GPU (via API)</button></div>
-    <div class="row"><button class="danger" id="btn-stop">Desligar GPU (economizar cota)</button></div>
-    <div id="endpoint" style="margin-top:12px">
-      <div>Endpoint (sem senha, aparece automaticamente):</div>
+  <section class="card">
+    <h2>Configuração / Controle</h2>
+    <div class="row"><span class="k">Modelo selecionado</span><span class="v" id="model-selected">nenhum</span></div>
+    <div class="btnrow" style="margin-top:4px;padding-top:0"><button id="btn-save">Salvar configuração</button></div>
+    <p class="hint">Sem senha: acesso apenas pelo endpoint local.</p>
+    <div class="divider"></div>
+    <div class="state" id="run-state">—</div>
+    <div class="btnrow" style="margin-top:0;padding-top:0">
+      <button id="btn-start">Ligar GPU (via API)</button>
+      <button class="danger" id="btn-stop">Desligar GPU</button>
+    </div>
+    <div style="margin-top:10px">
+      <div class="k" style="color:var(--muted);font-size:11px">Endpoint</div>
       <code id="base-url">aguardando o setup terminar</code>
-      <button class="secondary" id="btn-copy" style="margin-top:8px">Copiar endpoint</button>
+      <button class="secondary" id="btn-copy" style="margin-top:6px">Copiar endpoint</button>
     </div>
     <div class="msg" id="msg-run"></div>
-  </div>
-</div>
+  </section>
+
+  <section class="card">
+    <h2>GPU / Máquina · tempo real</h2>
+    <div class="row"><span class="k">Endpoint</span><span class="v" id="gpu-status">—</span></div>
+    <div class="row"><span class="k">Latência</span><span class="v" id="gpu-latency">—</span></div>
+    <div class="row"><span class="k">Modelo na GPU</span><span class="v" id="gpu-model">—</span></div>
+    <div class="row"><span class="k">VRAM usada</span><span class="v" id="gpu-vram">—</span></div>
+    <div class="divider"></div>
+    <div class="k" style="color:var(--muted);font-size:11px">Log do runtime</div>
+    <code id="gpu-log">sem logs</code>
+  </section>
+</main>
 
 <script>
 const $ = id => document.getElementById(id);
-let selected = null;
-let files = [];
+let selected = null, files = [];
 
-async function api(path, opts={}) {
-  const r = await fetch(path, opts);
-  return r.json();
-}
+async function api(path, opts={}){ const r = await fetch(path,opts); return r.json(); }
+function fmtDur(s){ s=Math.max(0,Math.floor(s||0)); return Math.floor(s/3600)+'h '+String(Math.floor(s%3600/60)).padStart(2,'0')+'m'; }
+function fmtDate(iso){ if(!iso) return '—'; const d=new Date(iso); return isNaN(d)?'—':d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }
+function setEndpoint(url){ $('base-url').textContent = url ? url+'/v1' : 'aguardando o setup terminar'; }
 
-function fmtDur(sec) {
-  sec = Math.max(0, Math.floor(sec || 0));
-  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
-  return h + 'h ' + String(m).padStart(2, '0') + 'm';
-}
-function fmtDate(iso) {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  return isNaN(d) ? '—' : d.toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'});
-}
-
-async function loadStatus() {
+async function loadStatus(){
   const s = await api('/api/status');
-  const g = $('google-status');
-  g.textContent = s.connected ? 'conectado' : 'desconectado';
-  g.className = 'status ' + (s.connected ? 'on' : 'off');
-  $('runtime-count').textContent = s.runtimes || 0;
-  if (s.config) {
-    $('model-selected').textContent = s.config.model || 'nenhum';
-    selected = s.config.model || null;
-  }
-  const u = s.usage || {};
-  $('usage-status').textContent = u.running ? 'em uso' : 'parada';
-  $('usage-elapsed').textContent = fmtDur(u.elapsed);
-  $('usage-remaining').textContent = fmtDur(u.remaining);
-  $('usage-session-reset').textContent = fmtDate(u.session_reset_at);
-  $('usage-limit').value = u.limit_hours || 12;
-  const g = s.gpu || {};
-  $('gpu-status').textContent = g.status ? 'HTTP ' + g.status : (s.endpoint ? 'sem resposta' : 'sem endpoint');
-  $('gpu-latency').textContent = g.latency_ms !== null && g.latency_ms !== undefined ? g.latency_ms + ' ms' : '—';
-  const m = (g.models || [])[0];
-  $('gpu-model').textContent = m ? (m.name || 'modelo') : 'nenhum modelo carregado';
-  $('gpu-vram').textContent = m && m.size_vram ? (m.size_vram / 1e9).toFixed(2) + ' GB' : '—';
-  $('gpu-log').textContent = s.log || 'sem logs';
-
-  const q = s.quota || {};
-  $('quota-balance').textContent = q.balance !== undefined ? q.balance + ' CU' : '—';
-  $('quota-rate').textContent = q.rate !== undefined ? q.rate + '/hr' : '—';
-  if (s.endpoint) setEndpoint(s.endpoint.replace(/\/v1$/, ''));
-
-  const active = !!(s.starting || s.usage.running || s.endpoint);
-  $('btn-start').disabled = active;
-  $('btn-start').textContent = s.endpoint ? 'GPU em uso'
-    : (s.starting ? 'Ligando...' : (active ? 'GPU em uso' : 'Ligar GPU (via API)'));
-  $('btn-stop').disabled = !active;
-  $('run-state').textContent = s.endpoint ? 'PRONTO PARA USAR'
-    : (s.starting ? 'Ligando — preparando modelo'
-    : (s.usage.running ? 'Sessão ativa — aguardando setup' : 'Desligado'));
-
-  if (s.connected) loadModels();
+  const g=$('google-status'); g.textContent=s.connected?'conectado':'desconectado'; g.className='pill '+(s.connected?'on':'off');
+  $('runtime-count').textContent=s.runtimes||0;
+  if(s.config){ selected=s.config.model||null; $('model-selected').textContent=selected||'nenhum'; }
+  const u=s.usage||{};
+  $('usage-status').textContent=u.running?'em uso':'parada';
+  $('usage-elapsed').textContent=fmtDur(u.elapsed);
+  $('usage-remaining').textContent=fmtDur(u.remaining);
+  $('usage-session-reset').textContent=fmtDate(u.session_reset_at);
+  $('usage-limit').value=u.limit_hours||12;
+  const q=s.quota||{};
+  $('quota-balance').textContent=q.balance!==undefined?q.balance+' CU':'—';
+  $('quota-rate').textContent=q.rate!==undefined?q.rate+'/hr':'—';
+  const gpu=s.gpu||{};
+  $('gpu-status').textContent=gpu.status?'HTTP '+gpu.status:(s.endpoint?'sem resposta':'sem endpoint');
+  $('gpu-latency').textContent=(gpu.latency_ms!==null&&gpu.latency_ms!==undefined)?gpu.latency_ms+' ms':'—';
+  const m=(gpu.models||[])[0];
+  $('gpu-model').textContent=m?(m.name||'modelo'):'nenhum modelo carregado';
+  $('gpu-vram').textContent=m&&m.size_vram?(m.size_vram/1e9).toFixed(2)+' GB':'—';
+  $('gpu-log').textContent=s.log||'sem logs';
+  if(s.endpoint) setEndpoint(s.endpoint.replace(/\/v1$/,''));
+  const active=!!(s.starting||s.usage.running||s.endpoint);
+  $('btn-start').disabled=active;
+  $('btn-start').textContent=s.endpoint?'GPU em uso':(s.starting?'Ligando...':(active?'GPU em uso':'Ligar GPU (via API)'));
+  $('btn-stop').disabled=!active;
+  $('run-state').textContent=s.endpoint?'PRONTO PARA USAR':(s.starting?'Ligando — preparando modelo':(s.usage.running?'Sessão ativa — aguardando setup':'Desligado'));
+  if(s.connected) loadModels();
 }
 
-async function loadModels() {
-  $('msg-models').textContent = 'Carregando...';
-  const r = await api('/api/models');
-  if (!r.ok) { $('msg-models').textContent = r.error || 'erro'; return; }
-  files = r.files || [];
-  const ul = $('models');
-  ul.innerHTML = '';
-  if (!files.length) {
-    $('msg-models').textContent = 'Nenhum modelo no Drive ainda — envie um pelo formulário ao lado.';
-    return;
-  }
-  files.forEach(f => {
-    const li = document.createElement('li');
-    if (f.name === selected) li.className = 'selected';
-    const name = document.createElement('span');
-    name.textContent = f.name + ' · ' + (f.size ? (f.size/1e6).toFixed(0)+' MB' : '');
-    name.style.cursor = 'pointer';
-    name.onclick = async () => {
-      selected = f.name;
-      await api('/api/config', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({model:f.name})});
-      loadStatus();
-    };
-    const sel = document.createElement('button');
-    sel.className = 'secondary';
-    sel.textContent = f.name === selected ? '✓ Selecionado' : 'Selecionar';
-    sel.onclick = async () => {
-      selected = f.name;
-      await api('/api/config', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({model:f.name})});
-      $('msg-models').textContent = 'Selecionado: ' + f.name;
-      loadModels();
-    };
-    const dl = document.createElement('button');
-    dl.className = 'secondary'; dl.textContent = 'Baixar';
-    dl.onclick = async () => {
-      const d = await api('/api/download', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:f.id, name:f.name})});
-      $('msg-models').textContent = d.ok ? 'Baixado: ' + d.path : (d.error||'erro');
-    };
-    li.appendChild(name); li.appendChild(sel); li.appendChild(dl); ul.appendChild(li);
+async function loadModels(){
+  $('msg-models').textContent='Carregando...';
+  const r=await api('/api/models');
+  if(!r.ok){$('msg-models').textContent=r.error||'erro';return;}
+  files=r.files||[]; const ul=$('models'); ul.innerHTML='';
+  if(!files.length){$('msg-models').textContent='Nenhum modelo no Drive ainda';return;}
+  files.forEach(f=>{
+    const li=document.createElement('li'); if(f.name===selected) li.className='selected';
+    const name=document.createElement('span'); name.className='name';
+    name.textContent=f.name+(f.size?' · '+(f.size/1e6).toFixed(0)+' MB':'');
+    name.title=f.name;
+    name.onclick=async()=>{selected=f.name;await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:f.name})});loadStatus();};
+    const sel=document.createElement('button');sel.className='secondary';sel.textContent=f.name===selected?'✓':'Sel';
+    sel.onclick=async()=>{selected=f.name;await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:f.name})});$('msg-models').textContent='Selecionado';loadModels();};
+    const dl=document.createElement('button');dl.className='secondary';dl.textContent='↓';dl.title='Baixar';
+    dl.onclick=async()=>{const d=await api('/api/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:f.id,name:f.name})});$('msg-models').textContent=d.ok?'Baixado: '+d.path:(d.error||'erro');};
+    li.appendChild(name);li.appendChild(sel);li.appendChild(dl);ul.appendChild(li);
   });
-  $('msg-models').textContent = files.length + ' modelo(s) no Drive';
+  $('msg-models').textContent=files.length+' modelo(s) no Drive';
 }
 
-function setEndpoint(url) {
-  $('base-url').textContent = url ? url + '/v1' : 'aguardando o setup terminar';
-}
+$('btn-auth').onclick=async()=>{const r=await api('/api/auth',{method:'POST'});$('msg-status').textContent=r.ok?'Autorizado. Atualizando…':(r.error||'');if(r.ok)loadStatus();};
+$('btn-hf').onclick=async()=>{
+  const r=await api('/api/upload_url',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:$('hf-url').value,name:$('hf-name').value})});
+  if(!r.ok){$('msg-hf').textContent=r.error||'erro';return;}
+  $('hf-progress').style.display='block';$('msg-hf').textContent='Enviando…';
+  const t=setInterval(async()=>{const s=await api('/api/upload_status/'+r.job);
+    if(s.total)$('hf-progress').textContent=(s.bytes/1e9).toFixed(2)+' / '+(s.total/1e9).toFixed(2)+' GB';
+    if(s.state==='done'){clearInterval(t);$('hf-progress').style.display='none';$('msg-hf').textContent='Enviado para o Drive';loadModels();}
+    if(s.state==='error'){clearInterval(t);$('msg-hf').textContent=s.error||'erro';}},2000);
+};
+$('btn-upload').onclick=()=>$('file-input').click();
+$('file-input').onchange=async e=>{const fd=new FormData();fd.append('file',e.target.files[0]);const r=await fetch('/api/upload',{method:'POST',body:fd}).then(r=>r.json());$('msg-hf').textContent=r.ok?'Enviado':(r.error||'erro');loadModels();};
+$('btn-refresh').onclick=loadModels;
+$('btn-usage').onclick=async()=>{const r=await api('/api/usage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({limit_hours:$('usage-limit').value})});$('msg-usage').textContent=r.ok?'Limite salvo':'erro';loadStatus();};
+$('btn-save').onclick=async()=>{const r=await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:selected})});$('msg-config')&&($('msg-config').textContent=r.ok?'Salvo':'erro');loadStatus();};
+$('btn-start').onclick=async()=>{
+  const r=await api('/api/start',{method:'POST'});if(!r.ok){$('msg-run').textContent=r.error||'erro';return;}
+  $('btn-start').disabled=true;$('btn-stop').disabled=true;$('run-state').textContent='Ligando — preparando modelo';
+  const t=setInterval(async()=>{const s=await api('/api/start_status/'+r.job);
+    if(s.state==='done'){clearInterval(t);$('msg-run').textContent='Pronto. Endpoint disponível.';loadStatus();}
+    if(s.state==='error'){clearInterval(t);$('btn-start').disabled=false;$('run-state').textContent='Erro';$('msg-run').textContent=s.error||'erro';}
+    if(s.state==='unknown'){clearInterval(t);$('btn-start').disabled=false;$('msg-run').textContent='Status perdido (serviço reiniciado). Clique em Ligar novamente.';loadStatus();}},3000);
+};
+$('btn-stop').onclick=async()=>{$('btn-stop').disabled=true;$('btn-start').disabled=true;$('run-state').textContent='Desligando…';const r=await api('/api/stop',{method:'POST'});$('msg-run').textContent='Runtimes encerrados: '+(r.deletados||0);loadStatus();};
+$('btn-copy').onclick=()=>navigator.clipboard.writeText($('base-url').textContent).then(()=>$('msg-run').textContent='Copiado');
 
-$('btn-auth').onclick = async () => {
-  const r = await api('/api/auth', {method:'POST'});
-  $('msg-status').textContent = r.ok ? 'Autorizado. Atualizando status…' : (r.error||'');
-  if (r.ok) loadStatus();
-};
-$('btn-hf').onclick = async () => {
-  const r = await api('/api/upload_url', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url:$('hf-url').value, name:$('hf-name').value})});
-  if (!r.ok) { $('msg-hf').textContent = r.error||'erro'; return; }
-  $('hf-progress').style.display = 'block';
-  $('msg-hf').textContent = 'Enviando...';
-  const job = r.job;
-  const timer = setInterval(async () => {
-    const s = await api('/api/upload_status/' + job);
-    if (s.total) $('hf-progress').textContent = (s.bytes/1e9).toFixed(2) + ' / ' + (s.total/1e9).toFixed(2) + ' GB';
-    if (s.state === 'done') { clearInterval(timer); $('msg-hf').textContent = 'Enviado para o Drive!'; $('hf-progress').style.display = 'none'; loadModels(); }
-    if (s.state === 'error') { clearInterval(timer); $('msg-hf').textContent = s.error||'erro'; }
-  }, 2000);
-};
-$('btn-refresh').onclick = loadModels;
-$('btn-usage').onclick = async () => {
-  const r = await api('/api/usage', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({limit_hours: $('usage-limit').value})});
-  $('msg-usage').textContent = r.ok ? 'Limite salvo: ' + r.usage.limit_hours + 'h' : 'erro';
-  loadStatus();
-};
-$('btn-upload').onclick = () => $('file-input').click();
-$('file-input').onchange = async e => {
-  const fd = new FormData(); fd.append('file', e.target.files[0]);
-  const r = await fetch('/api/upload', {method:'POST', body:fd}).then(r=>r.json());
-  $('msg-models').textContent = r.ok ? 'Enviado: ' + (r.file&&r.file.name) : (r.error||'');
-  loadModels();
-};
-$('btn-save').onclick = async () => {
-  const r = await api('/api/config', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({model:selected})});
-  $('msg-config').textContent = r.ok ? 'Salvo' : (r.error||'');
-  loadStatus();
-};
-$('btn-start').onclick = async () => {
-  const r = await api('/api/start', {method:'POST'});
-  if (!r.ok) { $('msg-run').textContent = r.error||'erro'; return; }
-  $('btn-start').disabled = true;
-  $('btn-stop').disabled = true;
-  $('run-state').textContent = 'Ligando — preparando modelo';
-  $('msg-run').textContent = 'Provisionando T4, montando Drive e subindo o modelo...';
-  const job = r.job;
-  const timer = setInterval(async () => {
-    const s = await api('/api/start_status/' + job);
-    if (s.state === 'done') {
-      clearInterval(timer); $('btn-start').disabled = false;
-      $('msg-run').textContent = 'Pronto. Endpoint disponível acima.';
-      loadStatus();
-    }
-    if (s.state === 'error') {
-      clearInterval(timer); $('btn-start').disabled = false;
-      $('msg-run').textContent = 'Erro: ' + (s.error||'');
-    }
-    if (s.state === 'unknown') {
-      clearInterval(timer); $('btn-start').disabled = false;
-      $('msg-run').textContent = 'Status perdido (serviço reiniciado). Clique em Ligar novamente.';
-      loadStatus();
-    }
-  }, 3000);
-};
-$('btn-stop').onclick = async () => {
-  $('btn-stop').disabled = true;
-  $('btn-start').disabled = true;
-  $('run-state').textContent = 'Desligando...';
-  const r = await api('/api/stop', {method:'POST'});
-  $('msg-run').textContent = 'Runtimes encerrados: ' + (r.deletados||0);
-  loadStatus();
-};
-$('btn-copy').onclick = () => {
-  const txt = $('base-url').textContent;
-  navigator.clipboard.writeText(txt).then(()=> $('msg-run').textContent='Copiado');
-};
-
-loadStatus();
-setInterval(loadStatus, 10000);
+loadStatus(); setInterval(loadStatus,10000);
 </script>
 </body>
 </html>

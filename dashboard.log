@@ -136,3 +136,11 @@
 127.0.0.1 - - [21/Dec/2026 17:26:52] "GET /api/models HTTP/1.1" 200 -
 127.0.0.1 - - [21/Dec/2026 17:26:59] "GET /api/status HTTP/1.1" 200 -
 127.0.0.1 - - [21/Dec/2026 17:26:59] "GET /api/models HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 17:27:09] "GET /api/status HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 17:27:09] "GET /api/models HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 17:27:19] "GET /api/status HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 17:27:19] "GET /api/models HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 17:27:21] "POST /api/start HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 17:27:22] "GET /api/status HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 17:27:29] "GET /api/status HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 17:27:29] "GET /api/models HTTP/1.1" 200 -
