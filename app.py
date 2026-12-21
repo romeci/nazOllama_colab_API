@@ -118,6 +118,53 @@ def usage_info():
     return out
 
 
+def sync_cli_auth():
+    """Reusa o token Google do app na CLI do Colab (sem abrir navegador)."""
+    try:
+        base = os.path.dirname(os.path.abspath(__file__))
+        vals = {}
+        env_file = os.path.join(base, ".env")
+        if os.path.exists(env_file):
+            for line in open(env_file):
+                if "=" in line:
+                    k, v = line.strip().split("=", 1)
+                    vals[k] = v.strip('"').strip("'")
+        cid = vals.get("GOOGLE_ONE_API_AUTH_CLIENT_ID")
+        secret = vals.get("GOOGLE_ONE_API_AUTH_CLIENT_SECRET")
+        if not cid or not secret or not os.path.exists(gdrive.TOKEN):
+            return
+        with open(gdrive.TOKEN) as f:
+            tok = json.load(f)
+        refresh = tok.get("refresh_token")
+        if not refresh:
+            return
+        adc = {
+            "client_id": cid,
+            "client_secret": secret,
+            "refresh_token": refresh,
+            "type": "authorized_user",
+        }
+        p = os.path.expanduser("~/.config/gcloud/application_default_credentials.json")
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w") as f:
+            json.dump(adc, f)
+        cfg = {
+            "installed": {
+                "client_id": cid,
+                "client_secret": secret,
+                "auth_uri": "https://accounts.google.com/o/oauth2/v2/auth",
+                "token_uri": "https://oauth2.googleapis.com/token",
+            }
+        }
+        with open(os.path.expanduser("~/.colab-cli-oauth-config.json"), "w") as f:
+            json.dump(cfg, f)
+    except Exception:
+        pass
+
+
+sync_cli_auth()
+
+
 def open_browser(url):
     try:
         subprocess.run(["open", url], check=False)

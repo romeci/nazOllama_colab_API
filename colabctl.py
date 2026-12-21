@@ -100,10 +100,13 @@ def start():
         output = (r.stdout or "") + (r.stderr or "")
         if "READY" not in output:
             raise RuntimeError("colab new falhou: " + output[-500:])
-    r = cli("drivemount", "-s", SESSION, "/content/drive", timeout=300)
-    output = (r.stdout or "") + (r.stderr or "")
-    if "Mounted" not in output:
-        print("[start] drivemount não disponível; usando HuggingFace como fonte")
+    state = load_state()
+    state["base_url"] = None
+    state["pid"] = None
+    save_state(state)
+
+    # Sem drivemount: ele abre página de autorização toda vez e não é necessário,
+    # o modelo é baixado da HuggingFace direto na VM.
     # Execução de longa duração: mantém o kernel vivo e os processos filhos ativos.
     env = {**os.environ}
     env["GOOGLE_APPLICATION_CREDENTIALS"] = os.path.expanduser(
