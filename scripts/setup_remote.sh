@@ -5,7 +5,7 @@
 exec > /content/setup.log 2>&1
 set -u
 
-ENGINE_URL="https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12128-d7b2896/llama-prism-b12128-d7b2896-bin-linux-cuda-13.3-x64.tar.gz"
+ENGINE_URL="https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12128-d7b2896/llama-prism-b12128-d7b2896-bin-linux-cuda-12.4-x64.tar.gz"
 MODEL_LOCAL="/content/bonsai.gguf"
 EXPECTED="7657489696"
 SHA256="a4e4c7b578131595c1694354bd6c74d00920df1f5082647a6126899753ebebf8"
@@ -19,7 +19,7 @@ pkill -f 'ollama serve' 2>/dev/null || true
 sleep 1
 
 echo "[1/6] motor llama.cpp PrismML"
-if [ ! -x /opt/llama/llama-server ] || [ -f /opt/llama/.cuda12 ]; then
+if [ "$(cat /opt/llama/.ver 2>/dev/null)" != "cuda12.4" ]; then
   mkdir -p /opt/llama
   curl -L --fail -o /tmp/llama.tar.gz "$ENGINE_URL" || { echo "FALHA download motor"; exit 1; }
   tar -xzf /tmp/llama.tar.gz -C /tmp
@@ -27,6 +27,7 @@ if [ ! -x /opt/llama/llama-server ] || [ -f /opt/llama/.cuda12 ]; then
   rm -rf /opt/llama; mkdir -p /opt/llama
   cp -a "$D"/. /opt/llama/
   chmod +x /opt/llama/llama-server
+  echo "cuda12.4" > /opt/llama/.ver
   rm -rf /tmp/llama.tar.gz "$D"
 fi
 /opt/llama/llama-server --version 2>&1 | head -2
@@ -49,7 +50,13 @@ echo "sha256=$GOT"
 [ "$GOT" = "$SHA256" ] || echo "AVISO: sha256 diferente (seguindo mesmo assim)"
 
 echo "[4/6] subindo llama-server (64K, -ngl 99)"
-export LD_LIBRARY_PATH=/opt/llama:/usr/local/cuda/lib64:$LD_LIBRARY_PATH
+CU12=$(python -c "import nvidia.cuda_runtime, nvidia.cublas, os; print(os.path.dirname(os.path.dirname(nvidia.cuda_runtime.__file__)))" 2>/dev/null)
+if [ -z "$CU12" ] || [ ! -f "$CU12/cuda_runtime/lib/libcudart.so.12" ]; then
+  echo "instalando libs CUDA 12 (pip)..."
+  pip -q install nvidia-cuda-runtime-cu12 nvidia-cublas-cu12 || { echo "FALHA pip cuda12"; exit 1; }
+  CU12=$(python -c "import nvidia.cuda_runtime, nvidia.cublas, os; print(os.path.dirname(os.path.dirname(nvidia.cuda_runtime.__file__)))")
+fi
+export LD_LIBRARY_PATH=/opt/llama:$CU12/cuda_runtime/lib:$CU12/cublas/lib:$LD_LIBRARY_PATH
 nohup /opt/llama/llama-server \
   -m "$MODEL_LOCAL" --host 127.0.0.1 --port $PORT --alias bonsai2 \
   -ngl 99 -c 65536 -fa on -ctk q4_0 -ctv q4_0 --jinja \
