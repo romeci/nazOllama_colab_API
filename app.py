@@ -301,6 +301,11 @@ def update_config():
     cfg = config()
     if "model" in data:
         cfg["model"] = data["model"]
+    if "context" in data:
+        try:
+            cfg["context"] = int(data["context"])
+        except (TypeError, ValueError):
+            pass
     save_config(cfg)
     return jsonify({"ok": True, "config": cfg})
 

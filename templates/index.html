@@ -146,6 +146,10 @@ code{
   <section class="card">
     <h2>Configuração / Controle</h2>
     <div class="row"><span class="k">Modelo selecionado</span><span class="v" id="model-selected">nenhum</span></div>
+    <div class="row">
+      <span class="k">Contexto (tokens)</span>
+      <input type="text" id="ctx-limit" style="width:110px" value="65536">
+    </div>
     <div class="btnrow" style="margin-top:4px;padding-top:0"><button id="btn-save">Salvar configuração</button></div>
     <p class="hint">Sem senha: acesso apenas pelo endpoint local.</p>
     <div class="divider"></div>
@@ -187,7 +191,7 @@ async function loadStatus(){
   const s = await api('/api/status');
   const g=$('google-status'); g.textContent=s.connected?'conectado':'desconectado'; g.className='pill '+(s.connected?'on':'off');
   $('runtime-count').textContent=s.runtimes||0;
-  if(s.config){ selected=s.config.model||null; $('model-selected').textContent=selected||'nenhum'; $('model-selected').title=selected||''; }
+  if(s.config){ selected=s.config.model||null; $('model-selected').textContent=selected||'nenhum'; $('model-selected').title=selected||''; $('ctx-limit').value=s.config.context||65536; }
   const u=s.usage||{};
   $('usage-status').textContent=u.running?'em uso':'parada';
   $('usage-elapsed').textContent=fmtDur(u.elapsed);
@@ -248,7 +252,7 @@ $('btn-upload').onclick=()=>$('file-input').click();
 $('file-input').onchange=async e=>{const fd=new FormData();fd.append('file',e.target.files[0]);const r=await fetch('/api/upload',{method:'POST',body:fd}).then(r=>r.json());$('msg-hf').textContent=r.ok?'Enviado':(r.error||'erro');loadModels();};
 $('btn-refresh').onclick=loadModels;
 $('btn-usage').onclick=async()=>{const r=await api('/api/usage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({limit_hours:$('usage-limit').value})});$('msg-usage').textContent=r.ok?'Limite salvo':'erro';loadStatus();};
-$('btn-save').onclick=async()=>{const r=await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:selected})});$('msg-config')&&($('msg-config').textContent=r.ok?'Salvo':'erro');loadStatus();};
+$('btn-save').onclick=async()=>{const r=await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:selected,context:$('ctx-limit').value})});$('msg-run').textContent=r.ok?'Configuração salva':'erro';loadStatus();};
 $('btn-start').onclick=async()=>{
   const r=await api('/api/start',{method:'POST'});if(!r.ok){$('msg-run').textContent=r.error||'erro';return;}
   $('btn-start').disabled=true;$('btn-stop').disabled=true;$('run-state').textContent='Ligando — preparando modelo';

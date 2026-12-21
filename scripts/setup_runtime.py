@@ -97,7 +97,7 @@ if not os.path.exists(model_path):
 mf = OLLAMA_DIR + "/Modelfile.huihui"
 with open(mf, "w") as f:
     f.write("FROM " + model_path + "\n")
-    f.write("PARAMETER num_ctx 65536\n")
+    f.write("PARAMETER num_ctx %s\n" % os.environ.get("CTX", "65536"))
 r = subprocess.run(
     ["ollama", "create", TAG, "-f", mf], env=env,
     capture_output=True, text=True, timeout=900,

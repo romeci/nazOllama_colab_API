@@ -146,7 +146,9 @@ def start():
             if not c.valid and c.refresh_token:
                 from google.auth.transport.requests import Request
                 c.refresh(Request())
-            extra = ["--env", "DRIVE_TOKEN=" + c.token, "--env", "DRIVE_FILE_ID=" + fid]
+            ctx = config().get("context", 65536)
+            extra = ["--env", "DRIVE_TOKEN=" + c.token, "--env", "DRIVE_FILE_ID=" + fid,
+                     "--env", "CTX=" + str(ctx)]
     except Exception:
         pass
 
