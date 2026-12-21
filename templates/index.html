@@ -53,6 +53,21 @@
   </div>
 
   <div class="card">
+    <h2>Tempo / Cota</h2>
+    <div class="row"><span>Sessão</span><b id="usage-status">parada</b></div>
+    <div class="row"><span>Tempo de uso</span><b id="usage-elapsed">0h 00m</b></div>
+    <div class="row"><span>Restante na sessão</span><b id="usage-remaining">12h 00m</b></div>
+    <div class="row"><span>Sessão reinicia</span><b id="usage-session-reset">—</b></div>
+    <div class="row"><span>Cota renova</span><b id="usage-quota-reset">—</b></div>
+    <div class="row">
+      <span>Limite (horas)</span>
+      <input type="text" id="usage-limit" style="width:80px" value="12">
+      <button class="secondary" id="btn-usage">Salvar</button>
+    </div>
+    <div class="msg" id="msg-usage">Estimativa local: a API do Colab não expõe o saldo de compute units.</div>
+  </div>
+
+  <div class="card">
     <h2>Modelos no Drive</h2>
     <ul id="models"></ul>
     <div class="row" style="margin-top:12px">
@@ -99,6 +114,17 @@ async function api(path, opts={}) {
   return r.json();
 }
 
+function fmtDur(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+  return h + 'h ' + String(m).padStart(2, '0') + 'm';
+}
+function fmtDate(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return isNaN(d) ? '—' : d.toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'});
+}
+
 async function loadStatus() {
   const s = await api('/api/status');
   const g = $('google-status');
@@ -111,15 +137,27 @@ async function loadStatus() {
     selected = s.config.model || null;
     if (s.config.api_key) showEndpoint(s.config.api_key);
   }
+  const u = s.usage || {};
+  $('usage-status').textContent = u.running ? 'em uso' : 'parada';
+  $('usage-elapsed').textContent = fmtDur(u.elapsed);
+  $('usage-remaining').textContent = fmtDur(u.remaining);
+  $('usage-session-reset').textContent = fmtDate(u.session_reset_at);
+  $('usage-quota-reset').textContent = fmtDate(u.quota_reset_at);
+  $('usage-limit').value = u.limit_hours || 12;
   if (s.connected) loadModels();
 }
 
 async function loadModels() {
+  $('msg-models').textContent = 'Carregando...';
   const r = await api('/api/models');
-  if (!r.ok) { $('msg-models').textContent = r.error || ''; return; }
+  if (!r.ok) { $('msg-models').textContent = r.error || 'erro'; return; }
   files = r.files || [];
   const ul = $('models');
   ul.innerHTML = '';
+  if (!files.length) {
+    $('msg-models').textContent = 'Nenhum modelo no Drive ainda — envie um pelo formulário ao lado.';
+    return;
+  }
   files.forEach(f => {
     const li = document.createElement('li');
     if (f.name === selected) li.className = 'selected';
@@ -139,6 +177,7 @@ async function loadModels() {
     };
     li.appendChild(name); li.appendChild(dl); ul.appendChild(li);
   });
+  $('msg-models').textContent = files.length + ' modelo(s) no Drive';
 }
 
 function showEndpoint(key) {
@@ -167,6 +206,11 @@ $('btn-hf').onclick = async () => {
   }, 2000);
 };
 $('btn-refresh').onclick = loadModels;
+$('btn-usage').onclick = async () => {
+  const r = await api('/api/usage', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({limit_hours: $('usage-limit').value})});
+  $('msg-usage').textContent = r.ok ? 'Limite salvo: ' + r.usage.limit_hours + 'h' : 'erro';
+  loadStatus();
+};
 $('btn-upload').onclick = () => $('file-input').click();
 $('file-input').onchange = async e => {
   const fd = new FormData(); fd.append('file', e.target.files[0]);
@@ -200,6 +244,7 @@ $('btn-copy').onclick = () => {
 };
 
 loadStatus();
+setInterval(loadStatus, 30000);
 </script>
 </body>
 </html>

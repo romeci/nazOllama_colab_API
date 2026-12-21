@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from datetime import datetime, timedelta
 
 from flask import Flask, jsonify, render_template, request
 
@@ -15,6 +16,7 @@ import gdrive
 BASE = os.path.dirname(os.path.abspath(__file__))
 NOTEBOOK = os.path.join(BASE, "notebooks", "colab_gpu_api.ipynb")
 CONFIG = os.path.join(BASE, "config.json")
+USAGE = os.path.join(BASE, "usage.json")
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET") or secrets.token_hex(32)
@@ -27,6 +29,56 @@ def config():
 
 def save_config(cfg):
     gdrive.save_config(cfg)
+
+
+@app.after_request
+def no_cache(response):
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
+def load_usage():
+    if os.path.exists(USAGE):
+        with open(USAGE) as f:
+            return json.load(f)
+    return {"start": None, "limit_hours": 12}
+
+
+def save_usage(u):
+    with open(USAGE, "w") as f:
+        json.dump(u, f, indent=2)
+
+
+def usage_info():
+    u = load_usage()
+    now = datetime.now()
+    limit_h = float(u.get("limit_hours", 12))
+    out = {
+        "limit_hours": limit_h,
+        "note": "Estimativa local: a API do Colab não expõe o saldo de compute units.",
+    }
+    if u.get("start"):
+        start = datetime.fromisoformat(u["start"])
+        elapsed = max(0, (now - start).total_seconds())
+        remaining = max(0, limit_h * 3600 - elapsed)
+        out.update({
+            "running": True,
+            "start": u["start"],
+            "elapsed": int(elapsed),
+            "remaining": int(remaining),
+            "session_reset_at": (start + timedelta(hours=limit_h)).isoformat(timespec="seconds"),
+        })
+    else:
+        out.update({
+            "running": False,
+            "start": None,
+            "elapsed": 0,
+            "remaining": int(limit_h * 3600),
+            "session_reset_at": None,
+        })
+    first = (now.replace(day=1) + timedelta(days=32)).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    out["quota_reset_at"] = first.isoformat(timespec="seconds")
+    return out
 
 
 def open_browser(url):
@@ -53,6 +105,7 @@ def status():
         "connected": connected,
         "config": cfg,
         "runtimes": len(runtimes),
+        "usage": usage_info(),
     })
 
 
@@ -186,6 +239,10 @@ def start():
             fields="id",
         ).execute()
         url = "https://colab.research.google.com/drive/" + file["id"]
+        u = load_usage()
+        if not u.get("start"):
+            u["start"] = datetime.now().isoformat(timespec="seconds")
+            save_usage(u)
         open_browser(url)
         return jsonify({"ok": True, "url": url, "model": cfg["model"], "api_key": cfg["api_key"]})
     except Exception as e:
@@ -194,7 +251,24 @@ def start():
 
 @app.route("/api/stop", methods=["POST"])
 def stop():
+    u = load_usage()
+    u["start"] = None
+    save_usage(u)
     return jsonify(colabctl.stop_all())
+
+
+@app.route("/api/usage", methods=["POST"])
+def set_usage():
+    data = request.get_json(silent=True) or {}
+    u = load_usage()
+    try:
+        u["limit_hours"] = float(data.get("limit_hours", 12))
+    except (TypeError, ValueError):
+        pass
+    if "start" in data:
+        u["start"] = data.get("start")
+    save_usage(u)
+    return jsonify({"ok": True, "usage": usage_info()})
 
 
 if __name__ == "__main__":

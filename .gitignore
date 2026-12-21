@@ -9,4 +9,5 @@ downloads/
 .DS_Store
 config.local.json
 config.json
+usage.json
 .env
