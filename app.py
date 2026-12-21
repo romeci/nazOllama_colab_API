@@ -8,6 +8,8 @@ import threading
 import time
 from datetime import datetime, timedelta
 
+import requests
+
 from flask import Flask, jsonify, render_template, request
 
 import colabctl
@@ -185,13 +187,33 @@ def status():
     if connected:
         r = colabctl.runtimes()
         runtimes = r.get("runtimes", []) if isinstance(r, dict) else []
+    endpoint = colabctl.load_state().get("base_url")
+    gpu = {"status": None, "models": [], "latency_ms": None}
+    if endpoint:
+        base = endpoint[:-3] if endpoint.endswith("/v1") else endpoint
+        t0 = time.time()
+        try:
+            r = requests.get(base + "/api/ps", timeout=8)
+            gpu["status"] = r.status_code
+            gpu["models"] = r.json().get("models", [])
+            gpu["latency_ms"] = int((time.time() - t0) * 1000)
+        except Exception as e:
+            gpu["error"] = str(e)[:150]
+    log_tail = ""
+    log_path = os.path.join(BASE, "setup.log")
+    if os.path.exists(log_path):
+        with open(log_path) as f:
+            log_tail = f.read()[-900:]
+
     return jsonify({
         "connected": connected,
         "config": cfg,
         "runtimes": len(runtimes),
         "usage": usage_info(),
         "quota": cached_quota(),
-        "endpoint": colabctl.load_state().get("base_url"),
+        "endpoint": endpoint,
+        "gpu": gpu,
+        "log": log_tail,
         "starting": any(v.get("state") == "running" for v in load_jobs().values()),
     })
 

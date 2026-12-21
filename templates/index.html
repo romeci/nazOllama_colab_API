@@ -91,6 +91,16 @@
   </div>
 
   <div class="card">
+    <h2>GPU / Máquina (tempo real)</h2>
+    <div class="row"><span>Endpoint</span><b id="gpu-status">—</b></div>
+    <div class="row"><span>Latência</span><b id="gpu-latency">—</b></div>
+    <div class="row"><span>Modelo na GPU</span><b id="gpu-model">—</b></div>
+    <div class="row"><span>VRAM usada</span><b id="gpu-vram">—</b></div>
+    <div style="margin-top:8px">Log do runtime:</div>
+    <code id="gpu-log" style="max-height:150px; overflow:auto; white-space:pre-wrap">sem logs</code>
+  </div>
+
+  <div class="card">
     <h2>Ligar / Desligar</h2>
     <div class="row"><span>Estado</span><b id="run-state">—</b></div>
     <div class="row"><button id="btn-start">Ligar GPU (via API)</button></div>
@@ -141,6 +151,14 @@ async function loadStatus() {
   $('usage-remaining').textContent = fmtDur(u.remaining);
   $('usage-session-reset').textContent = fmtDate(u.session_reset_at);
   $('usage-limit').value = u.limit_hours || 12;
+  const g = s.gpu || {};
+  $('gpu-status').textContent = g.status ? 'HTTP ' + g.status : (s.endpoint ? 'sem resposta' : 'sem endpoint');
+  $('gpu-latency').textContent = g.latency_ms !== null && g.latency_ms !== undefined ? g.latency_ms + ' ms' : '—';
+  const m = (g.models || [])[0];
+  $('gpu-model').textContent = m ? (m.name || 'modelo') : 'nenhum modelo carregado';
+  $('gpu-vram').textContent = m && m.size_vram ? (m.size_vram / 1e9).toFixed(2) + ' GB' : '—';
+  $('gpu-log').textContent = s.log || 'sem logs';
+
   const q = s.quota || {};
   $('quota-balance').textContent = q.balance !== undefined ? q.balance + ' CU' : '—';
   $('quota-rate').textContent = q.rate !== undefined ? q.rate + '/hr' : '—';

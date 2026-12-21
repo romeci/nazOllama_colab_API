@@ -113,11 +113,15 @@ def start():
         except Exception:
             pass
     stop_all()
-    cli_stop_all_sessions()
-    r = cli("new", "-s", SESSION, "--gpu", "T4", timeout=300)
-    output = (r.stdout or "") + (r.stderr or "")
-    if "READY" not in output:
-        raise RuntimeError("colab new falhou: " + output[-500:])
+    if _session_ready():
+        # Mantém a VM (e o GGUF já baixado); mata só a execução anterior.
+        cli("restart-kernel", "-s", SESSION, timeout=180)
+    else:
+        cli_stop_all_sessions()
+        r = cli("new", "-s", SESSION, "--gpu", "T4", timeout=300)
+        output = (r.stdout or "") + (r.stderr or "")
+        if "READY" not in output:
+            raise RuntimeError("colab new falhou: " + output[-500:])
     state = load_state()
     state["base_url"] = None
     state["pid"] = None
