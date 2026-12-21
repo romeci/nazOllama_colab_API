@@ -130,7 +130,10 @@ def start():
     cfg = gdrive.load_config()
     ctx = str(cfg.get("context", 65536))
     files = gdrive.list_models()
-    gguf = next((f for f in files if f["name"].lower().endswith(".gguf")), None)
+    want = cfg.get("model", "")
+    gguf = next((f for f in files if f["name"] == want), None)
+    if gguf is None:
+        gguf = next((f for f in files if f["name"].lower().endswith(".gguf")), None)
     c = gdrive.creds()
     if not gguf or not c:
         raise RuntimeError("modelo ou token Google indisponivel")
