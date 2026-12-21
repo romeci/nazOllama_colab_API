@@ -191,10 +191,6 @@ def update_config():
     cfg = config()
     if "model" in data:
         cfg["model"] = data["model"]
-    if "api_key" in data:
-        cfg["api_key"] = data["api_key"]
-    if not cfg.get("api_key"):
-        cfg["api_key"] = secrets.token_urlsafe(24)
     save_config(cfg)
     return jsonify({"ok": True, "config": cfg})
 
@@ -207,11 +203,6 @@ def build_notebook(cfg):
         if "MODELO = " in src:
             cell["source"] = [
                 line.replace("MODELO = 'qwen2.5:7b'", "MODELO = '%s'" % cfg["model"])
-                for line in cell["source"]
-            ]
-        if "API_KEY = secrets.token_urlsafe(24)" in src:
-            cell["source"] = [
-                line.replace("API_KEY = secrets.token_urlsafe(24)", "API_KEY = '%s'" % cfg["api_key"])
                 for line in cell["source"]
             ]
     out = os.path.join(tempfile.gettempdir(), "colab_gpu_api_configurado.ipynb")
@@ -244,7 +235,7 @@ def start():
             u["start"] = datetime.now().isoformat(timespec="seconds")
             save_usage(u)
         open_browser(url)
-        return jsonify({"ok": True, "url": url, "model": cfg["model"], "api_key": cfg["api_key"]})
+        return jsonify({"ok": True, "url": url, "model": cfg["model"]})
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 400
 

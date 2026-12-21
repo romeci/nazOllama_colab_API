@@ -22,7 +22,9 @@
   .on { background:#14532d; color:#86efac; }
   .off { background:#3f3f46; color:#d4d4d8; }
   ul { list-style:none; padding:0; margin:0; max-height:260px; overflow:auto; }
-  li { padding:8px; border-bottom:1px solid #2a2e37; display:flex; justify-content:space-between; gap:8px; align-items:center; font-size:13px; }
+  li { padding:8px; border-bottom:1px solid #2a2e37; display:flex; justify-content:space-between; gap:6px; align-items:center; font-size:12px; }
+  li span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  li button { padding:5px 8px; font-size:11px; flex-shrink:0; }
   li.selected { background:#1e3a5f; }
   code { background:#0f1115; padding:8px; display:block; border-radius:8px; font-size:12px; word-break:break-all; color:#93c5fd; }
   .msg { color:#fbbf24; font-size:12px; min-height:16px; margin-top:8px; }
@@ -81,11 +83,8 @@
   <div class="card">
     <h2>Configuração da API</h2>
     <div class="row"><span>Modelo selecionado</span><b id="model-selected">nenhum</b></div>
-    <div class="row">
-      <input type="text" id="api-key" placeholder="chave da API">
-      <button class="secondary" id="btn-newkey">Gerar chave</button>
-    </div>
     <button id="btn-save">Salvar configuração</button>
+    <div class="msg">Sem senha: acesso apenas pelo endpoint local.</div>
     <div class="msg" id="msg-config"></div>
   </div>
 
@@ -93,12 +92,10 @@
     <h2>Ligar / Desligar</h2>
     <div class="row"><button id="btn-start">Ligar GPU e abrir Colab</button></div>
     <div class="row"><button class="danger" id="btn-stop">Desligar GPU (economizar cota)</button></div>
-    <div id="endpoint" style="margin-top:12px; display:none">
-      <div>BASE URL (cole no seu agente):</div>
-      <code id="base-url"></code>
-      <div style="margin-top:8px">API KEY:</div>
-      <code id="api-key-out"></code>
-      <button class="secondary" id="btn-copy" style="margin-top:8px">Copiar tudo</button>
+    <div id="endpoint" style="margin-top:12px">
+      <div>Endpoint (sem senha, copie a BASE URL impressa no notebook):</div>
+      <code id="base-url">aparece no notebook após rodar as células</code>
+      <button class="secondary" id="btn-copy" style="margin-top:8px">Copiar endpoint</button>
     </div>
     <div class="msg" id="msg-run"></div>
   </div>
@@ -133,9 +130,7 @@ async function loadStatus() {
   $('runtime-count').textContent = s.runtimes || 0;
   if (s.config) {
     $('model-selected').textContent = s.config.model || 'nenhum';
-    $('api-key').value = s.config.api_key || '';
     selected = s.config.model || null;
-    if (s.config.api_key) showEndpoint(s.config.api_key);
   }
   const u = s.usage || {};
   $('usage-status').textContent = u.running ? 'em uso' : 'parada';
@@ -169,22 +164,28 @@ async function loadModels() {
       await api('/api/config', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({model:f.name})});
       loadStatus();
     };
+    const sel = document.createElement('button');
+    sel.className = 'secondary';
+    sel.textContent = f.name === selected ? '✓ Selecionado' : 'Selecionar';
+    sel.onclick = async () => {
+      selected = f.name;
+      await api('/api/config', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({model:f.name})});
+      $('msg-models').textContent = 'Selecionado: ' + f.name;
+      loadModels();
+    };
     const dl = document.createElement('button');
     dl.className = 'secondary'; dl.textContent = 'Baixar';
     dl.onclick = async () => {
       const d = await api('/api/download', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:f.id, name:f.name})});
       $('msg-models').textContent = d.ok ? 'Baixado: ' + d.path : (d.error||'erro');
     };
-    li.appendChild(name); li.appendChild(dl); ul.appendChild(li);
+    li.appendChild(name); li.appendChild(sel); li.appendChild(dl); ul.appendChild(li);
   });
   $('msg-models').textContent = files.length + ' modelo(s) no Drive';
 }
 
-function showEndpoint(key) {
-  $('endpoint').style.display = 'block';
-  const base = (window._base || '') + '/v1';
-  $('base-url').textContent = base;
-  $('api-key-out').textContent = key;
+function setEndpoint(url) {
+  $('base-url').textContent = url ? url + '/v1' : 'aparece no notebook após rodar as células';
 }
 
 $('btn-auth').onclick = async () => {
@@ -218,18 +219,14 @@ $('file-input').onchange = async e => {
   $('msg-models').textContent = r.ok ? 'Enviado: ' + (r.file&&r.file.name) : (r.error||'');
   loadModels();
 };
-$('btn-newkey').onclick = () => {
-  const k = Array.from(crypto.getRandomValues(new Uint8Array(18))).map(b=>'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_'[b%64]).join('');
-  $('api-key').value = k;
-};
 $('btn-save').onclick = async () => {
-  const r = await api('/api/config', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({model:selected, api_key:$('api-key').value})});
+  const r = await api('/api/config', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({model:selected})});
   $('msg-config').textContent = r.ok ? 'Salvo' : (r.error||'');
   loadStatus();
 };
 $('btn-start').onclick = async () => {
   const r = await api('/api/start', {method:'POST'});
-  if (r.ok) { window._base = r.url.replace('/drive/', '/drive/'); $('msg-run').textContent = 'Colab aberto. Rode as células e copie a BASE URL impressa no notebook.'; showEndpoint(r.api_key); }
+  if (r.ok) { $('msg-run').textContent = 'Colab aberto. Rode as células e copie a BASE URL impressa no notebook.'; }
   else $('msg-run').textContent = r.error||'';
   loadStatus();
 };
@@ -239,7 +236,7 @@ $('btn-stop').onclick = async () => {
   loadStatus();
 };
 $('btn-copy').onclick = () => {
-  const txt = $('base-url').textContent + '\n' + $('api-key-out').textContent;
+  const txt = $('base-url').textContent;
   navigator.clipboard.writeText(txt).then(()=> $('msg-run').textContent='Copiado');
 };
 
