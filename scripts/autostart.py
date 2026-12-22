@@ -53,35 +53,49 @@ def allocate():
         return "timeout/erro: " + str(e)[:120]
 
 
-def main():
-    log("auto-heal iniciado (T4 a cada 60s)")
+def attempt():
+    """Uma tentativa. Retorna True se a T4 foi obtida e o setup terminou."""
+    if api_up():
+        log("API já está ativa — nada a fazer")
+        return True
+    out = allocate()
+    ok = "READY" in out
+    if not ok:
+        # uma alocação pode ter vencido no servidor mesmo com erro no cliente
+        if "gpuapi" in sessions():
+            ok = True
+            log("assignment encontrada no servidor (reconciliada)")
+    if not ok:
+        tail = " ".join(out.strip().splitlines()[-1:])[:120]
+        log("T4 indisponível: " + tail)
+        return False
+    log("T4 ALOCADA — iniciando setup remoto")
+    try:
+        import colabctl
+        colabctl.start(on_phase=lambda p: log("setup: " + p))
+        log("SETUP CONCLUÍDO — API pronta em localhost:8123")
+        return True
+    except Exception as e:
+        log("setup falhou: " + str(e)[:200])
+        return False
+
+
+def main(once=False):
+    if not once:
+        log("auto-heal iniciado (T4 a cada 60s)")
     while True:
-        if api_up():
-            log("API já está ativa — encerrando auto-heal")
-            return
-        out = allocate()
-        ok = "READY" in out
-        if not ok:
-            # uma alocação pode ter vencido no servidor mesmo com erro no cliente
-            if "gpuapi" in sessions():
-                ok = True
-                log("assignment encontrada no servidor (reconciliada)")
-        if ok:
-            log("T4 ALOCADA — iniciando setup remoto")
-            try:
-                import colabctl
-                colabctl.start(on_phase=lambda p: log("setup: " + p))
-                log("SETUP CONCLUÍDO — API pronta em localhost:8123")
+        if attempt():
+            if once:
                 return
-            except Exception as e:
-                log("setup falhou: " + str(e)[:200])
-                log("recomeçando loop de alocação")
-        else:
-            tail = " ".join(out.strip().splitlines()[-1:])[:120]
-            log("T4 indisponível: " + tail)
+            log("API ativa — encerrando auto-heal")
+            return
+        if once:
+            return
         time.sleep(60)
 
 
 if __name__ == "__main__":
-    open(LOG, "w").close()
-    main()
+    once = "--once" in sys.argv
+    if not once:
+        open(LOG, "w").close()
+    main(once=once)

@@ -58,6 +58,10 @@ code{display:block;background:var(--bg);border:1px solid var(--line);border-radi
     <div class="k" style="margin-top:2px">Auto-recuperação</div>
     <div class="log" id="auto-log" style="height:70px;flex:none">—</div>
     <div class="btns">
+      <button id="b-try" class="sec">Tentar T4 agora</button>
+      <button id="b-auto">Auto-retry: —</button>
+    </div>
+    <div class="btns">
       <button id="b-start">Ligar</button>
       <button id="b-stop" class="red">Desligar</button>
     </div>
@@ -128,7 +132,9 @@ function render(s){
   $('job-state').textContent=job.state==='running'?('Executando: '+(job.phase||'...')):job.state==='error'?'ERRO':job.state==='done'?'PRONTO PARA USAR':(job.phase==='desligado'?'DESLIGADO':'PARADO');
   $('job-msg').textContent=job.error||'';
   const au=s.autostart||{};
-  $('auto-log').textContent=(au.log||[]).join('\n')+(au.running?'\n● ativo':'')||'—';
+  $('auto-log').textContent=(au.log||[]).join('\n')+(au.running?'\n● ativo — próxima tentativa em até 60s':'\n● parado')||'—';
+  $('b-auto').textContent='Auto-retry: '+(au.running?'DESLIGAR':'LIGAR');
+  $('b-auto').className=au.running?'red':'';
   $('b-start').disabled=job.state==='running'||api.up;
   $('b-stop').disabled=job.state==='running'||(!api.up&&!s.tunnel_pid&&!(s.sessions>0));
   // drive
@@ -150,6 +156,8 @@ function render(s){
   $('log').textContent=(vm.log||'—');
 }
 async function poll(){ render(await getState()); }
+$('b-try').onclick=async()=>{ $('job-msg').textContent='Tentando alocar T4 agora...'; await fetch('/api/autoheal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'try'})}); poll(); };
+$('b-auto').onclick=async()=>{ const on=(s&&s.autostart&&s.autostart.running)?'stop':'start'; await fetch('/api/autoheal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:on})}); setTimeout(poll,500); };
 $('b-start').onclick=async()=>{ $('job-msg').textContent=''; await fetch('/api/start',{method:'POST'}); poll(); };
 $('b-stop').onclick=async()=>{ await fetch('/api/stop',{method:'POST'}); poll(); };
 $('b-ctx').onclick=async()=>{ const r=await fetch('/api/context',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({context:$('ctx').value})}).then(r=>r.json()); $('ctx-msg').textContent=r.ok?'salvo':(r.error||'erro'); poll(); };

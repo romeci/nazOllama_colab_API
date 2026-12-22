@@ -203,5 +203,36 @@ def context():
     return jsonify({"ok": True})
 
 
+@app.route("/api/autoheal", methods=["POST"])
+def autoheal():
+    """Controla o loop de tentativa da T4, tudo pelo dashboard."""
+    data = request.get_json(silent=True) or {}
+    action = (data.get("action") or "").strip()
+    script = os.path.join(BASE, "scripts", "autostart.py")
+
+    def running():
+        return bool(subprocess.run(["pgrep", "-f", "scripts/autostart.py"],
+                                   capture_output=True).stdout.strip())
+
+    if action == "start":
+        if running():
+            return jsonify({"ok": True, "already": True})
+        with open(os.path.join(BASE, "autostart_nohup.log"), "w") as errf:
+            subprocess.Popen([PY, script], stdout=errf, stderr=subprocess.STDOUT,
+                             stdin=subprocess.DEVNULL, start_new_session=True, cwd=BASE)
+        return jsonify({"ok": True})
+    if action == "stop":
+        subprocess.run(["pkill", "-f", "scripts/autostart.py"], capture_output=True)
+        return jsonify({"ok": True})
+    if action == "try":
+        threading.Thread(
+            target=lambda: subprocess.run([PY, script, "--once"], cwd=BASE,
+                                          capture_output=True),
+            daemon=True,
+        ).start()
+        return jsonify({"ok": True})
+    return jsonify({"ok": False, "error": "ação inválida"}), 400
+
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=8099, debug=False, threaded=True)
