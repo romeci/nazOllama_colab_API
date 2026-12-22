@@ -1,15 +1,8 @@
-[21:57:18] auto-heal iniciado (backoff progressivo: 60s → 15min)
-[21:57:21] T4 indisponível: [colab] Backend returned HTTP 503 while allocating T4. If this is a newly entitled or first-time Colab account, open htt
-[21:57:21] próxima tentativa em 60s (falhas seguidas: 1)
-[21:58:24] T4 indisponível: [colab] Backend returned HTTP 503 while allocating T4. If this is a newly entitled or first-time Colab account, open htt
-[21:58:24] próxima tentativa em 120s (falhas seguidas: 2)
-[22:00:28] T4 indisponível: [colab] Backend returned HTTP 503 while allocating T4. If this is a newly entitled or first-time Colab account, open htt
-[22:00:28] próxima tentativa em 240s (falhas seguidas: 3)
-[22:01:43] T4 indisponível: [colab] Backend returned HTTP 503 while allocating T4. If this is a newly entitled or first-time Colab account, open htt
-[22:04:31] T4 indisponível: [colab] Backend returned HTTP 503 while allocating T4. If this is a newly entitled or first-time Colab account, open htt
-[22:04:31] próxima tentativa em 480s (falhas seguidas: 4)
-[22:12:26] T4 indisponível: [colab] Backend returned HTTP 503 while allocating T4. If this is a newly entitled or first-time Colab account, open htt
-[22:12:34] T4 indisponível: [colab] Backend returned HTTP 503 while allocating T4. If this is a newly entitled or first-time Colab account, open htt
-[22:12:34] próxima tentativa em 960s (falhas seguidas: 5)
-[22:12:57] T4 indisponível: [colab] Backend returned HTTP 503 while allocating T4. If this is a newly entitled or first-time Colab account, open htt
-[22:13:54] T4 indisponível: [colab] Backend returned HTTP 503 while allocating T4. If this is a newly entitled or first-time Colab account, open htt
+[09:45:45] auto-heal iniciado (backoff progressivo: 60s → 15min)
+[09:45:45] auto-heal iniciado (backoff progressivo: 60s → 15min)
+/Users/dev/www/nazOllama_colab_API/venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+[09:45:49] T4 indisponível: HTTP 503 sub=0, outcome=2 (limite de uso de GPU do Colab)
+[09:45:49] T4 indisponível: HTTP 503 sub=0, outcome=2 (limite de uso de GPU do Colab)
+[09:45:49] próxima tentativa em 60s (falhas seguidas: 1)
+[09:45:49] próxima tentativa em 60s (falhas seguidas: 1)

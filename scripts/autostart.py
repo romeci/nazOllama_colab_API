@@ -4,6 +4,7 @@ Roda fora do dashboard (processo independente). A cada 60s tenta alocar a T4;
 quando consegue, executa o setup remoto + túnel SSH via colabctl.start().
 """
 import os
+import re
 import subprocess
 import sys
 import time
@@ -54,6 +55,22 @@ def allocate():
         return "timeout/erro: " + str(e)[:120]
 
 
+def assign_outcome():
+    """Lê o código real devolvido pelo backend no log do CLI oficial."""
+    p = os.path.expanduser("~/.config/colab-cli/colab.log")
+    try:
+        with open(p, errors="replace") as f:
+            f.seek(max(0, os.path.getsize(p) - 60000))
+            tail = f.read()
+        m = re.findall(r'\{"endpoint":"","sub":(\d+),"subTier":(\d+),"outcome":(\d+)[^}]*\}', tail)
+        if m:
+            sub, _tier, outcome = m[-1]
+            return "sub=%s, outcome=%s (limite de uso de GPU do Colab)" % (sub, outcome)
+    except Exception:
+        pass
+    return ""
+
+
 def attempt():
     """Uma tentativa. Retorna True se a T4 foi obtida e o setup terminou."""
     if api_up():
@@ -67,7 +84,8 @@ def attempt():
             ok = True
             log("assignment encontrada no servidor (reconciliada)")
     if not ok:
-        tail = " ".join(out.strip().splitlines()[-1:])[:120]
+        outcome = assign_outcome()
+        tail = "HTTP 503 " + (outcome or " ".join(out.strip().splitlines()[-1:])[:100])
         log("T4 indisponível: " + tail)
         return False
     log("T4 ALOCADA — iniciando setup remoto")
