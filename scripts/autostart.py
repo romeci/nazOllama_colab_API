@@ -106,7 +106,7 @@ def main(once=False):
         fails += 1
         # Colab limita a frequência de alocação/reset de VM; insistir rápido
         # só atrasa a liberação. A cada falha, espera o dobro (teto 15 min).
-        delay = min(60 * (2 ** min(fails - 1, 4)), 900)
+        delay = min(60 * (2 ** min(fails - 1, 5)), 1800)
         write_next(time.time() + delay, delay, fails)
         log("próxima tentativa em %ds (falhas seguidas: %d)" % (delay, fails))
         time.sleep(delay)

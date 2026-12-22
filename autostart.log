@@ -1,3 +1,3 @@
-[21:55:41] auto-heal iniciado (backoff progressivo: 60s → 15min)
-[21:55:44] T4 indisponível: [colab] Backend returned HTTP 503 while allocating T4. If this is a newly entitled or first-time Colab account, open htt
-[21:55:44] próxima tentativa em 60s (falhas seguidas: 1)
+[21:57:18] auto-heal iniciado (backoff progressivo: 60s → 15min)
+[21:57:21] T4 indisponível: [colab] Backend returned HTTP 503 while allocating T4. If this is a newly entitled or first-time Colab account, open htt
+[21:57:21] próxima tentativa em 60s (falhas seguidas: 1)
