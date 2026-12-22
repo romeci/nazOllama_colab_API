@@ -106,10 +106,20 @@ def state():
     out["upload"] = read_upload()
 
     aup = os.path.join(BASE, "autostart.log")
+    nxt = os.path.join(BASE, "autostart_next.json")
+    info = {}
+    if os.path.exists(nxt):
+        try:
+            info = json.load(open(nxt))
+        except Exception:
+            pass
     out["autostart"] = {
         "running": bool(subprocess.run(["pgrep", "-f", "scripts/autostart.py"],
                                        capture_output=True).stdout.strip()),
         "log": open(aup).read().strip().splitlines()[-6:] if os.path.exists(aup) else [],
+        "next_ts": info.get("next_ts"),
+        "delay": info.get("delay", 0),
+        "fails": info.get("fails", 0),
     }
 
     if now - CACHE["t"] > 15:

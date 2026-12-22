@@ -14,6 +14,7 @@ sys.path.insert(0, ROOT)
 
 COLAB = os.path.expanduser("~/.local/bin/colab")
 LOG = os.path.join(ROOT, "autostart.log")
+NEXT = os.path.join(ROOT, "autostart_next.json")
 ENV = dict(os.environ)
 ENV["COLAB_CLI_REQUEST_TIMEOUT"] = "30"
 ENV["COLAB_CLI_ASSIGN_RETRIES"] = "0"
@@ -80,18 +81,35 @@ def attempt():
         return False
 
 
+def write_next(ts, delay, fails):
+    import json
+    try:
+        with open(NEXT, "w") as f:
+            json.dump({"next_ts": ts, "delay": delay, "fails": fails}, f)
+    except Exception:
+        pass
+
+
 def main(once=False):
+    fails = 0
     if not once:
-        log("auto-heal iniciado (T4 a cada 60s)")
+        log("auto-heal iniciado (backoff progressivo: 60s → 15min)")
     while True:
         if attempt():
+            write_next(None, 0, 0)
             if once:
                 return
             log("API ativa — encerrando auto-heal")
             return
         if once:
             return
-        time.sleep(60)
+        fails += 1
+        # Colab limita a frequência de alocação/reset de VM; insistir rápido
+        # só atrasa a liberação. A cada falha, espera o dobro (teto 15 min).
+        delay = min(60 * (2 ** min(fails - 1, 4)), 900)
+        write_next(time.time() + delay, delay, fails)
+        log("próxima tentativa em %ds (falhas seguidas: %d)" % (delay, fails))
+        time.sleep(delay)
 
 
 if __name__ == "__main__":

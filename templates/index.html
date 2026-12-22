@@ -132,7 +132,12 @@ function render(s){
   $('job-state').textContent=job.state==='running'?('Executando: '+(job.phase||'...')):job.state==='error'?'ERRO':job.state==='done'?'PRONTO PARA USAR':(job.phase==='desligado'?'DESLIGADO':'PARADO');
   $('job-msg').textContent=job.error||'';
   const au=s.autostart||{};
-  $('auto-log').textContent=(au.log||[]).join('\n')+(au.running?'\n● ativo — próxima tentativa em até 60s':'\n● parado')||'—';
+  let linha='';
+  if(au.running){
+    if(au.next_ts){ const s=Math.max(0,Math.round(au.next_ts-Date.now()/1000)); linha='\n● ativo — próxima em '+s+'s (falhas: '+(au.fails||0)+')'; }
+    else linha='\n● ativo — tentando agora';
+  } else linha='\n● parado';
+  $('auto-log').textContent=((au.log||[]).join('\n')+linha)||'—';
   $('b-auto').textContent='Auto-retry: '+(au.running?'DESLIGAR':'LIGAR');
   $('b-auto').className=au.running?'red':'';
   $('b-start').disabled=job.state==='running'||api.up;
