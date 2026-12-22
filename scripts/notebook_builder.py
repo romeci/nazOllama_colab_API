@@ -50,28 +50,29 @@ for i in $(seq 1 120); do
   sleep 1
 done
 [ -s /content/cf_url.txt ] || {{ echo "FALHA tunnel"; tail -20 /content/cf.log; exit 1; }}
-echo "[5/5] publicando URL no Drive"
-python - <<'PYEOF'
-import json
-from google.colab import auth
-auth.authenticate_user()
-from googleapiclient.discovery import build
-from googleapiclient.http import MediaInMemoryUpload
-url = open('/content/cf_url.txt').read().strip()
-data = json.dumps({{"url": url, "key": "{api_key}"}}).encode()
-svc = build('drive', 'v3')
-svc.files().update(fileId="{url_file_id}",
-                   media_body=MediaInMemoryUpload(data, 'application/json')).execute()
-print('URL PUBLICADA:', url)
-PYEOF
-echo "DONE"
+echo "DONE — URL em /content/cf_url.txt"
 """
     cell = (
-        "import subprocess\n"
+        "import subprocess, time, os, json\n"
         "open('/content/setup_bonsai.sh', 'w').write(%r)\n"
         "subprocess.Popen(['bash', '/content/setup_bonsai.sh'], start_new_session=True)\n"
         "print('SETUP BONSAI LANÇADO — acompanhe em /content/bonsai_setup.log')\n"
-    ) % shell
+        "for i in range(900):\n"
+        "    if os.path.exists('/content/cf_url.txt') and os.path.getsize('/content/cf_url.txt') > 0:\n"
+        "        break\n"
+        "    time.sleep(1)\n"
+        "else:\n"
+        "    raise RuntimeError('timeout: tunnel não publicou URL; veja /content/bonsai_setup.log')\n"
+        "from google.colab import auth\n"
+        "auth.authenticate_user()\n"
+        "from googleapiclient.discovery import build\n"
+        "from googleapiclient.http import MediaInMemoryUpload\n"
+        "url = open('/content/cf_url.txt').read().strip()\n"
+        "data = json.dumps({'url': url, 'key': %r}).encode()\n"
+        "svc = build('drive', 'v3')\n"
+        "svc.files().update(fileId=%r, media_body=MediaInMemoryUpload(data, 'application/json')).execute()\n"
+        "print('URL PUBLICADA:', url)\n"
+    ) % (shell, api_key, url_file_id)
     return {
         "cells": [
             {
