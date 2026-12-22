@@ -137,16 +137,28 @@ def _ssh_tunnel():
     save_state(state)
 
 
-def start():
+def start(on_phase=None):
     """Dispara o setup do Bonsai (llama-server) destacado e acompanha por chamadas curtas."""
-    old = load_state().get("pid")
-    stop_all()
+    say = on_phase or (lambda p: None)
+    say("verificando sessão Colab")
     if not _session_ready():
+        stop_all()
         cli_stop_all_sessions()
-        r = cli("new", "-s", SESSION, "--gpu", "T4", timeout=300)
-        output = (r.stdout or "") + (r.stderr or "")
-        if "READY" not in output:
-            raise RuntimeError("colab new falhou: " + output[-500:])
+        allocated = False
+        last = ""
+        for attempt in range(10):
+            say("alocando T4 (tentativa %d)" % (attempt + 1))
+            r = cli("new", "-s", SESSION, "--gpu", "T4", timeout=300)
+            output = (r.stdout or "") + (r.stderr or "")
+            last = output.strip()[-300:]
+            if "READY" in output:
+                allocated = True
+                break
+            if "503" not in output:
+                break
+            time.sleep(20)
+        if not allocated:
+            raise RuntimeError("colab new falhou: " + last)
     state = load_state()
     state["base_url"] = None
     save_state(state)
@@ -165,6 +177,7 @@ def start():
         from google.auth.transport.requests import Request
         c.refresh(Request())
 
+    say("enviando scripts para a VM")
     cli("upload", "-s", SESSION, REMOTE_SH, "/content/setup_remote.sh", timeout=120)
     cli("upload", "-s", SESSION, os.path.join(ROOT, "scripts", "status_server.py"), "/content/status_server.py", timeout=60)
 
@@ -182,6 +195,7 @@ def start():
         "subprocess.Popen(['bash','-lc','source /content/setup_env.sh; nohup bash /content/setup_remote.sh >/dev/null 2>&1 &'], start_new_session=True)\n"
         "print('LAUNCHED')\n"
     ) % env_text
+    say("iniciando setup na VM")
     r = subprocess.run([COLAB, "--auth", "adc", "exec", "-s", SESSION],
                        input=body, capture_output=True, text=True, timeout=120)
     if "LAUNCHED" not in (r.stdout or ""):
@@ -192,6 +206,7 @@ def start():
             "print('BASE_URL=' + open(p).read().strip() if os.path.exists(p) else 'PENDING')\n"
             "print(open('/content/setup.log').read()[-400:] if os.path.exists('/content/setup.log') else '')\n")
     log_path = os.path.join(ROOT, "setup.log")
+    say("aguardando modelo 64K na GPU")
     for _ in range(120):
         time.sleep(10)
         try:
@@ -204,6 +219,7 @@ def start():
             f.write(out[-2000:])
         m = re.search(r"BASE_URL=(\S+)", out)
         if m:
+            say("abrindo túnel SSH")
             _ssh_tunnel()
             url = "http://127.0.0.1:%d/v1" % SSH_LOCAL_PORT
             state = load_state()
