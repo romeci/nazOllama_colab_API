@@ -1,100 +1,86 @@
 #!/bin/bash
-# Runtime Bonsai 2 27B (llama.cpp PrismML) — setup destacado no Colab.
-# Modelo: Ternary-Bonsai-2-27B-Abliterated-v2-PQ2_0-MTP.gguf (7,66 GB)
-# 64K contexto, 100% GPU (-ngl 99), flags do projeto Ternary-Bonsai-2-27B-Docker-Web.
+# Runtime Bonsai 2.5 27B (Abliterated, Q2_0) em llama.cpp oficial b13584 (CUDA 12.8), 64K, T4.
+# Q2_0 = packing suportado pelo llama.cpp upstream (sem depender dos kernels PrismML).
 exec > /content/setup.log 2>&1
 set -u
 
-ENGINE_URL="https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12128-d7b2896/llama-prism-b12128-d7b2896-bin-linux-cuda-12.4-x64.tar.gz"
-MODEL_LOCAL="/content/bonsai.gguf"
-EXPECTED="7657489696"
-SHA256="a4e4c7b578131595c1694354bd6c74d00920df1f5082647a6126899753ebebf8"
-PORT=8000
+ENG_URL="https://github.com/ggml-org/llama.cpp/releases/download/b13584/llama-b13584-bin-ubuntu-cuda-12.8-x64.tar.gz"
+CUD_URL="https://github.com/ggml-org/llama.cpp/releases/download/b13584/cudart-llama-b13584-bin-ubuntu-cuda-12.8-x64.tar.gz"
+MODEL=/content/bonsai.gguf
+MODEL_NAME="Ternary-Bonsai-2.5-27B-Abliterated-Q2_0.gguf"
+HF_URL="https://huggingface.co/onemunanoyo/Ternary-Bonsai-2.5-27B-Abliterated-GGUF/resolve/main/Ternary-Bonsai-2.5-27B-Abliterated-Q2_0.gguf"
+EXPECTED=7669900000
 
-rm -f /content/base_url.txt
 pkill -f llama-server 2>/dev/null || true
-pkill -f api_proxy.py 2>/dev/null || true
-pkill -f cloudflared 2>/dev/null || true
 pkill -f 'ollama serve' 2>/dev/null || true
+pkill -f status_server.py 2>/dev/null || true
+pkill -f cloudflared 2>/dev/null || true
 sleep 1
 
-echo "[1/6] motor llama.cpp PrismML"
-if [ "$(cat /opt/llama/.ver 2>/dev/null)" != "cuda12.4" ]; then
-  mkdir -p /opt/llama
-  curl -L --fail -o /tmp/llama.tar.gz "$ENGINE_URL" || { echo "FALHA download motor"; exit 1; }
-  tar -xzf /tmp/llama.tar.gz -C /tmp
-  D=$(find /tmp -maxdepth 2 -type d -name 'llama-prism-*' | head -1)
-  rm -rf /opt/llama; mkdir -p /opt/llama
-  cp -a "$D"/. /opt/llama/
-  chmod +x /opt/llama/llama-server
-  echo "cuda12.4" > /opt/llama/.ver
-  rm -rf /tmp/llama.tar.gz "$D"
+echo "[1/6] motor llama.cpp upstream b13584 (CUDA 12.8)"
+if [ ! -x /opt/llama-up/llama-server ]; then
+  rm -rf /opt/llama-up; mkdir -p /opt/llama-up/cudart
+  curl -L --fail -o /tmp/up.tar.gz "$ENG_URL" || { echo "FALHA engine"; exit 1; }
+  tar -xzf /tmp/up.tar.gz -C /tmp
+  D=$(find /tmp -maxdepth 2 -type d -name 'llama-b13584*' | head -1)
+  cp -a "$D"/. /opt/llama-up/
+  rm -rf "$D" /tmp/up.tar.gz
+  curl -L --fail -o /tmp/cud.tar.gz "$CUD_URL" || true
+  mkdir -p /tmp/cudx && tar -xzf /tmp/cud.tar.gz -C /tmp/cudx 2>/dev/null || true
+  find /tmp/cudx -name '*.so*' -exec cp -a {} /opt/llama-up/cudart/ \; 2>/dev/null || true
+  rm -rf /tmp/cud.tar.gz /tmp/cudx
+  [ -x /opt/llama-up/llama-server ] || { echo "FALHA extrair engine"; exit 1; }
 fi
-/opt/llama/llama-server --version 2>&1 | head -2
 
-echo "[2/6] modelo"
-HF_URL="https://huggingface.co/BoldingBuilds/Ternary-Bonsai-2-27B-Abliterated-v2-PQ2_0-MTP-GGUF/resolve/main/Ternary-Bonsai-2-27B-Abliterated-v2-PQ2_0-MTP.gguf"
-SZ=0; [ -f "$MODEL_LOCAL" ] && SZ=$(stat -c%s "$MODEL_LOCAL")
-if [ "$SZ" != "$EXPECTED" ]; then
+echo "[2/6] modelo $MODEL_NAME"
+SZ=0; [ -f "$MODEL" ] && SZ=$(stat -c%s "$MODEL")
+if [ "$SZ" -lt 7500000000 ]; then
   if [ -n "${DRIVE_FILE_ID:-}" ]; then
-    echo "copiando do Google Drive ($EXPECTED bytes)..."
-    curl -L --fail -H "Authorization: Bearer $DRIVE_TOKEN" -o "$MODEL_LOCAL" "https://www.googleapis.com/drive/v3/files/$DRIVE_FILE_ID?alt=media" || { echo "FALHA copia Drive"; exit 1; }
+    echo "copiando do Google Drive..."
+    curl -L --fail -H "Authorization: Bearer $DRIVE_TOKEN" -o "$MODEL" "https://www.googleapis.com/drive/v3/files/$DRIVE_FILE_ID?alt=media" || { echo "FALHA copia Drive"; exit 1; }
   else
-    echo "Drive ainda sem o arquivo; baixando da HuggingFace..."
-    curl -L --fail -C - -o "$MODEL_LOCAL" "$HF_URL" || { echo "FALHA download HF"; exit 1; }
+    echo "baixando da HuggingFace..."
+    curl -L --fail -C - -o "$MODEL" "$HF_URL" || { echo "FALHA download"; exit 1; }
   fi
 fi
-echo "[3/6] conferindo sha256"
-GOT=$(sha256sum "$MODEL_LOCAL" | cut -d' ' -f1)
-echo "sha256=$GOT"
-[ "$GOT" = "$SHA256" ] || echo "AVISO: sha256 diferente (seguindo mesmo assim)"
 
-echo "[4/6] subindo llama-server (64K, -ngl 99)"
+echo "[3/6] libs CUDA (pip + sistema)"
+pip -q install nvidia-cuda-runtime-cu12 nvidia-cublas-cu12 2>/dev/null || true
 CU12=$(python - <<'PYEOF'
 import importlib.util, os
 r = importlib.util.find_spec("nvidia.cuda_runtime")
-c = importlib.util.find_spec("nvidia.cublas")
-if r and c:
-    p = list(r.submodule_search_locations)[0]
-    print(os.path.dirname(os.path.dirname(p)))
-PYEOF
-)
-if [ -z "$CU12" ] || [ ! -f "$CU12/nvidia/cuda_runtime/lib/libcudart.so.12" ]; then
-  echo "instalando libs CUDA 12 (pip)..."
-  pip -q install nvidia-cuda-runtime-cu12 nvidia-cublas-cu12 || { echo "FALHA pip cuda12"; exit 1; }
-  CU12=$(python - <<'PYEOF'
-import importlib.util, os
-r = importlib.util.find_spec("nvidia.cuda_runtime")
 if r:
-    p = list(r.submodule_search_locations)[0]
-    print(os.path.dirname(os.path.dirname(p)))
+    print(os.path.dirname(os.path.dirname(list(r.submodule_search_locations)[0])))
 PYEOF
 )
-fi
-export LD_LIBRARY_PATH=/opt/llama:$CU12/nvidia/cuda_runtime/lib:$CU12/nvidia/cublas/lib:$LD_LIBRARY_PATH
-nohup /opt/llama/llama-server \
-  -m "$MODEL_LOCAL" --host 127.0.0.1 --port $PORT --alias bonsai2 \
-  -ngl 99 -c 65536 -fa on -ctk q4_0 -ctv q4_0 --jinja \
+export LD_LIBRARY_PATH=/opt/llama-up:/opt/llama-up/cudart:/usr/lib64-nvidia:/usr/local/cuda/lib64:$CU12/nvidia/cuda_runtime/lib:$CU12/nvidia/cublas/lib:$LD_LIBRARY_PATH
+MISS=$(ldd /opt/llama-up/libggml-cuda.so | grep -c 'not found' || true)
+echo "libs faltando: $MISS"
+[ "$MISS" = "0" ] || { echo "FALHA libs CUDA"; ldd /opt/llama-up/libggml-cuda.so | grep 'not found'; exit 1; }
+
+echo "[4/6] subindo llama-server (64K, -ngl 99)"
+nohup /opt/llama-up/llama-server \
+  -m "$MODEL" --host 127.0.0.1 --port 8000 --alias bonsai2 \
+  -ngl 99 -c ${CTX:-131072} -fa on -ctk q8_0 -ctv q8_0 --jinja \
   --temp 0.6 --top-p 0.95 --top-k 20 --presence-penalty 0.0 \
   --repeat-penalty 1.1 --repeat-last-n 512 \
   --chat-template-kwargs '{"reasoning_effort":"medium"}' \
   --parallel 1 --no-webui \
-  --spec-type draft-mtp --spec-draft-n-max 2 \
   > /tmp/llama.log 2>&1 &
 
 echo "[5/6] aguardando /health"
 for i in $(seq 1 300); do
-  if curl -sf http://127.0.0.1:$PORT/health >/dev/null 2>&1; then
-    echo "health ok em ${i}s"
-    break
-  fi
-  if ! pgrep -f llama-server >/dev/null 2>&1; then
-    echo "FALHA llama-server morreu"; tail -30 /tmp/llama.log; exit 1
-  fi
+  curl -sf http://127.0.0.1:8000/health >/dev/null 2>&1 && { echo "health ok em ${i}s"; break; }
+  pgrep -f 'llama-server' >/dev/null 2>&1 || { echo "FALHA llama-server morreu"; tail -20 /tmp/llama.log; exit 1; }
   sleep 1
 done
-curl -sf http://127.0.0.1:$PORT/health >/dev/null || { echo "FALHA health"; tail -30 /tmp/llama.log; exit 1; }
+curl -sf http://127.0.0.1:8000/health >/dev/null || { echo "FALHA health timeout"; tail -20 /tmp/llama.log; exit 1; }
+nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader
 
-echo "[6/6] BASE_URL=http://127.0.0.1:${PORT}/v1"
-echo "http://127.0.0.1:${PORT}/v1" > /content/base_url.txt
+if [ -f /content/status_server.py ]; then
+  nohup python /content/status_server.py > /tmp/status_server.log 2>&1 &
+fi
+
+echo "[6/6] BASE_URL=http://127.0.0.1:8000/v1"
+echo "http://127.0.0.1:8000/v1" > /content/base_url.txt
 echo "DONE"

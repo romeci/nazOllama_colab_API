@@ -194,17 +194,25 @@ def status():
         base = endpoint[:-3] if endpoint.endswith("/v1") else endpoint
         t0 = time.time()
         try:
-            r = requests.get(base + "/api/ps", timeout=8)
+            r = requests.get(base + "/health", timeout=5)
             gpu["status"] = r.status_code
-            gpu["models"] = r.json().get("models", [])
             gpu["latency_ms"] = int((time.time() - t0) * 1000)
+            m = requests.get(base + "/v1/models", timeout=5).json()
+            gpu["models"] = m.get("data", [])
         except Exception as e:
             gpu["error"] = str(e)[:150]
+        try:
+            st = requests.get("http://127.0.0.1:8124/status", timeout=5).json()
+            gpu["vm"] = st
+        except Exception:
+            pass
     log_tail = ""
     log_path = os.path.join(BASE, "setup.log")
     if os.path.exists(log_path):
         with open(log_path) as f:
-            log_tail = f.read()[-900:]
+            log_tail = f.read()[-1500:]
+    if gpu.get("vm", {}).get("log"):
+        log_tail = gpu["vm"]["log"][-1500:]
 
     return jsonify({
         "connected": connected,
@@ -212,6 +220,7 @@ def status():
         "runtimes": len(runtimes),
         "usage": usage_info(),
         "quota": cached_quota(),
+        "upload_log": (open(os.path.join(BASE, "upload.log")).read().strip() if os.path.exists(os.path.join(BASE, "upload.log")) else ""),
         "endpoint": endpoint,
         "gpu": gpu,
         "log": log_tail,

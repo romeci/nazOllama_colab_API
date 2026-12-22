@@ -205,9 +205,10 @@ async function loadStatus(){
   $('gpu-status').textContent=gpu.status?'HTTP '+gpu.status:(s.endpoint?'sem resposta':'sem endpoint');
   $('gpu-latency').textContent=(gpu.latency_ms!==null&&gpu.latency_ms!==undefined)?gpu.latency_ms+' ms':'—';
   const m=(gpu.models||[])[0];
-  $('gpu-model').textContent=m?(m.name||'modelo'):'nenhum modelo carregado';
-  $('gpu-vram').textContent=m&&m.size_vram?(m.size_vram/1e9).toFixed(2)+' GB':'—';
-  $('gpu-log').textContent=s.log||'sem logs';
+  $('gpu-model').textContent=m?(m.id||m.name||'modelo'):'nenhum modelo carregado';
+  const vm=gpu.vm||{}; const parts=(vm.gpu||'').split(',').map(x=>x.trim());
+  $('gpu-vram').textContent=parts.length>=3?(parts[1]+' · '+parts[2]+'/'+parts[3]+(parts[0]?' · '+parts[0]:'')):'—';
+  $('gpu-log').textContent=(vm.log||s.log||'sem logs');
   if(s.endpoint) setEndpoint(s.endpoint.replace(/\/v1$/,''));
   const active=!!(s.starting||s.usage.running||s.endpoint);
   $('btn-start').disabled=active;

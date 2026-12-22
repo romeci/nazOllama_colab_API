@@ -127,7 +127,8 @@ def _ssh_tunnel():
            "-o", "UserKnownHostsFile=/dev/null", "-o", "ExitOnForwardFailure=yes",
            "-o", "ServerAliveInterval=30",
            "-o", "ProxyCommand=" + proxy,
-           "-N", "-L", "%d:127.0.0.1:8000" % SSH_LOCAL_PORT, "root@colab"]
+           "-N", "-L", "%d:127.0.0.1:8000" % SSH_LOCAL_PORT,
+           "-L", "8124:127.0.0.1:8002", "root@colab"]
     proc = sp.Popen(cmd, stdout=open(os.path.join(ROOT, "ssh_tunnel.log"), "w"),
                     stderr=sp.STDOUT, stdin=sp.DEVNULL, start_new_session=True)
     time.sleep(3)
@@ -165,6 +166,7 @@ def start():
         c.refresh(Request())
 
     cli("upload", "-s", SESSION, REMOTE_SH, "/content/setup_remote.sh", timeout=120)
+    cli("upload", "-s", SESSION, os.path.join(ROOT, "scripts", "status_server.py"), "/content/status_server.py", timeout=60)
 
     def q(v):
         return "'" + str(v).replace("'", "'\\''") + "'"
