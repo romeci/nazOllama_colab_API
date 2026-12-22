@@ -3,3 +3,9 @@
   warnings.warn(
 [21:57:21] T4 indisponível: [colab] Backend returned HTTP 503 while allocating T4. If this is a newly entitled or first-time Colab account, open htt
 [21:57:21] próxima tentativa em 60s (falhas seguidas: 1)
+[21:58:24] T4 indisponível: [colab] Backend returned HTTP 503 while allocating T4. If this is a newly entitled or first-time Colab account, open htt
+[21:58:24] próxima tentativa em 120s (falhas seguidas: 2)
+[22:00:28] T4 indisponível: [colab] Backend returned HTTP 503 while allocating T4. If this is a newly entitled or first-time Colab account, open htt
+[22:00:28] próxima tentativa em 240s (falhas seguidas: 3)
+[22:04:31] T4 indisponível: [colab] Backend returned HTTP 503 while allocating T4. If this is a newly entitled or first-time Colab account, open htt
+[22:04:31] próxima tentativa em 480s (falhas seguidas: 4)

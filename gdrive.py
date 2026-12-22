@@ -6,7 +6,7 @@ import requests
 from google.auth.transport.requests import Request
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
-from googleapiclient.http import MediaFileUpload, MediaIoBaseDownload
+from googleapiclient.http import MediaFileUpload, MediaIoBaseDownload, MediaInMemoryUpload
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 CREDENTIALS = os.path.join(BASE, "credentials.json")
@@ -228,6 +228,50 @@ def upload_url(url, name, progress=None):
             if progress:
                 progress(done, total or done)
     raise RuntimeError("upload terminou sem confirmação")
+
+
+def put_file(name, data, mime="application/json", file_id=None):
+    """Cria (ou atualiza) um arquivo de texto no Drive. Retorna o file id."""
+    svc = service()
+    fid = folder_id()
+    if not svc or not fid:
+        raise RuntimeError("Google não conectado")
+    media = MediaInMemoryUpload(data if isinstance(data, bytes) else data.encode(), mime)
+    if file_id:
+        return svc.files().update(fileId=file_id, media_body=media, fields="id").execute()["id"]
+    return svc.files().create(
+        body={"name": name, "parents": [fid]}, media_body=media, fields="id"
+    ).execute()["id"]
+
+
+def file_id(name):
+    """ID do arquivo mais recente com esse nome na pasta de modelos."""
+    svc = service()
+    fid = folder_id()
+    if not svc or not fid:
+        return None
+    res = svc.files().list(
+        q=f"'{fid}' in parents and name='{name}' and trashed=false",
+        fields="files(id)", pageSize=1, orderBy="modifiedTime desc",
+    ).execute()
+    files = res.get("files", [])
+    return files[0]["id"] if files else None
+
+
+def read_file(name):
+    """Lê um arquivo de texto do Drive pelo nome (o mais recente)."""
+    svc = service()
+    fid = folder_id()
+    if not svc or not fid:
+        return None
+    res = svc.files().list(
+        q=f"'{fid}' in parents and name='{name}' and trashed=false",
+        fields="files(id)", pageSize=1,
+    ).execute()
+    files = res.get("files", [])
+    if not files:
+        return None
+    return svc.files().get_media(fileId=files[0]["id"]).execute().decode(errors="replace")
 
 
 def authorized_session():

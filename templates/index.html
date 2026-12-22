@@ -58,6 +58,7 @@ code{display:block;background:var(--bg);border:1px solid var(--line);border-radi
     <div class="k" style="margin-top:2px">Auto-recuperação</div>
     <div class="log" id="auto-log" style="height:70px;flex:none">—</div>
     <div class="btns">
+      <button id="b-nb">Abrir notebook GPU</button>
       <button id="b-try" class="sec">Tentar T4 agora</button>
       <button id="b-auto">Auto-retry: —</button>
     </div>
@@ -72,9 +73,11 @@ code{display:block;background:var(--bg);border:1px solid var(--line);border-radi
     <h2>API (OpenCode)</h2>
     <div class="row"><span class="k">Serviço</span><span id="api-pill" class="pill off">fora</span></div>
     <div class="row"><span class="k">Modelo servido</span><span class="v" id="api-model">—</span></div>
-    <div class="row"><span class="k">Endpoint local</span></div>
+    <div class="row"><span class="k">Endpoint</span></div>
     <code id="endpoint">http://127.0.0.1:8123/v1</code>
     <div class="row"><span class="k">Túnel SSH PID</span><span class="v" id="tun">—</span></div>
+    <div class="k" style="margin-top:4px">Notebook</div>
+    <div class="msg" id="nb-msg" style="color:#9fc4ff"></div>
     <div class="msg" id="api-msg"></div>
   </section>
 
@@ -125,6 +128,9 @@ function render(s){
   $('api-pill').className='pill '+(api.up?'on':'off');
   $('api-model').textContent=(api.models&&api.models[0])||'—';
   $('tun').textContent=s.tunnel_pid||'—';
+  const nb=s.notebook||{};
+  $('nb-msg').textContent=[nb.phase,nb.api_url||'',nb.error||''].filter(Boolean).join(' · ')||'—';
+  if(nb.api_url) $('endpoint').textContent=nb.api_url;
   const c=s.config||{};
   $('cfg-model').textContent=c.model||'—'; $('cfg-model').title=c.model||'';
   $('cfg-ctx').textContent=c.context||'—';
@@ -161,6 +167,7 @@ function render(s){
   $('log').textContent=(vm.log||'—');
 }
 async function poll(){ render(await getState()); }
+$('b-nb').onclick=async()=>{ $('nb-msg').textContent='Criando notebook no Drive e abrindo no navegador...'; const r=await fetch('/api/notebook',{method:'POST'}).then(r=>r.json()); $('nb-msg').textContent=r.ok?('Notebook aberto — clique em Conectar (GPU) e execute a célula'):(r.error||'erro'); poll(); };
 $('b-try').onclick=async()=>{ $('job-msg').textContent='Tentando alocar T4 agora...'; await fetch('/api/autoheal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'try'})}); poll(); };
 $('b-auto').onclick=async()=>{ const on=(s&&s.autostart&&s.autostart.running)?'stop':'start'; await fetch('/api/autoheal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:on})}); setTimeout(poll,500); };
 $('b-start').onclick=async()=>{ $('job-msg').textContent=''; await fetch('/api/start',{method:'POST'}); poll(); };
