@@ -168,7 +168,7 @@ function render(s){
 }
 async function poll(){ render(await getState()); }
 $('b-nb').onclick=async()=>{ $('nb-msg').textContent='Criando notebook no Drive e abrindo no navegador...'; const r=await fetch('/api/notebook',{method:'POST'}).then(r=>r.json()); $('nb-msg').textContent=r.ok?('Notebook aberto — clique em Conectar (GPU) e execute a célula'):(r.error||'erro'); poll(); };
-$('b-try').onclick=async()=>{ $('job-msg').textContent='Tentando alocar T4 agora...'; await fetch('/api/autoheal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'try'})}); poll(); };
+$('b-try').onclick=async()=>{ $('job-msg').textContent='Tentando alocar T4 agora...'; try{ const r=await fetch('/api/autoheal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'try'})}).then(r=>r.json()); $('job-msg').textContent=r.result||r.error||'sem resposta'; }catch(e){ $('job-msg').textContent='erro: '+e; } poll(); };
 $('b-auto').onclick=async()=>{ const on=(s&&s.autostart&&s.autostart.running)?'stop':'start'; await fetch('/api/autoheal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:on})}); setTimeout(poll,500); };
 $('b-start').onclick=async()=>{ $('job-msg').textContent=''; await fetch('/api/start',{method:'POST'}); poll(); };
 $('b-stop').onclick=async()=>{ await fetch('/api/stop',{method:'POST'}); poll(); };

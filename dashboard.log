@@ -12,40 +12,5 @@
 [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
  * Running on http://127.0.0.1:8099
 [33mPress CTRL+C to quit[0m
-127.0.0.1 - - [21/Dec/2026 22:08:47] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:08:48] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:08:50] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:08:51] "POST /api/notebook HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:08:53] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:08:54] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:08:55] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:08:57] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:08:59] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:01] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:04] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:05] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:07] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:09] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:11] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:13] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:15] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:17] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:20] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:21] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:23] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:25] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:27] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:29] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:31] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:33] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:36] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:37] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:38] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:40] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:42] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:44] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:46] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:48] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:50] "POST /api/notebook HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:51] "GET /api/state HTTP/1.1" 200 -
-127.0.0.1 - - [21/Dec/2026 22:09:53] "GET /api/state HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 22:13:54] "POST /api/autoheal HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 22:13:56] "GET /api/state HTTP/1.1" 200 -

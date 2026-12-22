@@ -316,12 +316,14 @@ def autoheal():
         subprocess.run(["pkill", "-f", "scripts/autostart.py"], capture_output=True)
         return jsonify({"ok": True})
     if action == "try":
-        threading.Thread(
-            target=lambda: subprocess.run([PY, script, "--once"], cwd=BASE,
-                                          capture_output=True),
-            daemon=True,
-        ).start()
-        return jsonify({"ok": True})
+        try:
+            subprocess.run([PY, script, "--once"], cwd=BASE,
+                           capture_output=True, timeout=120)
+        except subprocess.TimeoutExpired:
+            return jsonify({"ok": False, "error": "tentativa expirou (120s)"})
+        log = os.path.join(BASE, "autostart.log")
+        tail = open(log).read().strip().splitlines()[-1] if os.path.exists(log) else ""
+        return jsonify({"ok": True, "result": tail})
     return jsonify({"ok": False, "error": "ação inválida"}), 400
 
 
